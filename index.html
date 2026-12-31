@@ -1,0 +1,2388 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Dream Layers – Beyond Reality</title>
+<style>
+  :root {
+    --gold: #f5d38a;
+    --cyan: #67f0ff;
+    --violet: #b678ff;
+    --danger: #ff4d6d;
+    --glass: rgba(10, 14, 26, 0.58);
+    --border: rgba(255, 255, 255, 0.16);
+  }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #05070e; color: #eef3ff;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    touch-action: none;
+  }
+  #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* Cinematic Vignette */
+  #vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 2;
+    background: radial-gradient(circle at center, transparent 58%, rgba(3,5,12,0.55) 100%);
+  }
+
+  /* Title Screen */
+  #title-screen {
+    position: fixed; inset: 0; z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 35%, rgba(16, 26, 52, 0.45), rgba(4, 6, 14, 0.88));
+    backdrop-filter: blur(5px);
+    transition: opacity 0.9s ease;
+    text-align: center; padding: 24px;
+  }
+  #title-screen.hidden { opacity: 0; pointer-events: none; }
+  .subtitle-top {
+    letter-spacing: 0.45em; font-size: 12px; text-transform: uppercase;
+    color: var(--cyan); opacity: 0.9; margin-bottom: 10px;
+  }
+  h1.game-title {
+    margin: 0; font-size: clamp(32px, 6vw, 68px); font-weight: 300;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    background: linear-gradient(135deg, #ffffff 10%, var(--gold) 50%, var(--cyan) 90%);
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    text-shadow: 0 0 40px rgba(103, 240, 255, 0.25);
+  }
+  .tagline {
+    margin: 10px 0 28px; letter-spacing: 0.28em; font-size: clamp(12px, 1.8vw, 16px);
+    color: rgba(235, 242, 255, 0.78); text-transform: uppercase;
+  }
+  .btn-primary {
+    padding: 14px 40px; border-radius: 999px; border: 1px solid rgba(245,211,138,0.65);
+    background: linear-gradient(135deg, rgba(245,211,138,0.22), rgba(103,240,255,0.18));
+    color: #fff; font-size: 15px; letter-spacing: 0.22em; text-transform: uppercase;
+    cursor: pointer; backdrop-filter: blur(10px);
+    box-shadow: 0 0 30px rgba(103, 240, 255, 0.22);
+    transition: transform 0.2s, box-shadow 0.2s, background 0.2s;
+  }
+  .btn-primary:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 0 40px rgba(245,211,138,0.45); }
+  .quality-row {
+    margin-top: 22px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center;
+  }
+  .pill-btn {
+    padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border);
+    background: var(--glass); color: #dbe6ff; font-size: 12px; letter-spacing: 0.08em;
+    cursor: pointer; transition: 0.2s;
+  }
+  .pill-btn.active, .pill-btn:hover { border-color: var(--cyan); color: #fff; background: rgba(103,240,255,0.2); }
+  .controls-hint {
+    margin-top: 24px; max-width: 680px; font-size: 12px; line-height: 1.7;
+    color: rgba(215, 226, 250, 0.72);
+  }
+
+  /* Layer Transition Banner */
+  #layer-banner {
+    position: fixed; inset: 0; z-index: 25; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    background: rgba(4, 6, 14, 0.0); opacity: 0; transition: opacity 0.7s ease, background 0.7s ease;
+    text-align: center;
+  }
+  #layer-banner.show { opacity: 1; background: rgba(4, 6, 14, 0.55); }
+  #layer-banner .lb-num { letter-spacing: 0.45em; font-size: 12px; color: var(--gold); text-transform: uppercase; }
+  #layer-banner .lb-title {
+    margin: 8px 0 4px; font-size: clamp(26px, 5vw, 52px); font-weight: 300;
+    letter-spacing: 0.2em; text-transform: uppercase; text-shadow: 0 0 30px rgba(103,240,255,0.4);
+  }
+  #layer-banner .lb-sub { font-size: 13px; letter-spacing: 0.14em; color: rgba(230,240,255,0.8); }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; z-index: 10; pointer-events: none; display: none; }
+  #hud.active { display: block; }
+
+  /* Compass */
+  #compass-wrap {
+    position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+    width: min(360px, 68vw); height: 34px;
+    background: var(--glass); border: 1px solid var(--border); border-radius: 999px;
+    backdrop-filter: blur(8px); overflow: hidden;
+  }
+  #compass-track { position: relative; width: 100%; height: 100%; }
+  .compass-mark {
+    position: absolute; top: 50%; transform: translate(-50%, -50%);
+    font-size: 11px; letter-spacing: 0.1em; color: rgba(255,255,255,0.75); font-weight: 600;
+  }
+  .compass-icon {
+    position: absolute; top: 50%; transform: translate(-50%, -50%);
+    width: 9px; height: 9px; border-radius: 50%;
+    box-shadow: 0 0 10px currentColor;
+  }
+
+  /* Top Left Quest & Layer Info */
+  #quest-box {
+    position: absolute; top: 14px; left: 16px; max-width: 265px;
+    background: var(--glass); border: 1px solid var(--border); border-radius: 14px;
+    padding: 10px 14px; backdrop-filter: blur(8px);
+  }
+  #layer-label { font-size: 11px; letter-spacing: 0.18em; color: var(--gold); text-transform: uppercase; }
+  #quest-text { font-size: 13px; margin-top: 4px; color: #f2f6ff; line-height: 1.35; }
+  #fragment-count { font-size: 11px; margin-top: 6px; color: var(--cyan); display: flex; gap: 12px; }
+
+  /* Top Right Controls / Env Info */
+  #top-right {
+    position: absolute; top: 14px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+    pointer-events: auto;
+  }
+  .hud-btn-row { display: flex; gap: 6px; }
+  .hud-btn {
+    padding: 7px 11px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--glass); color: #eef3ff; font-size: 11px; letter-spacing: 0.08em;
+    cursor: pointer; backdrop-filter: blur(8px);
+  }
+  .hud-btn:hover { border-color: var(--cyan); }
+  #env-badge {
+    font-size: 11px; color: rgba(230,240,255,0.78); background: var(--glass);
+    border: 1px solid var(--border); padding: 4px 10px; border-radius: 999px;
+  }
+
+  /* Bottom Left Health & Stamina */
+  #vitals {
+    position: absolute; bottom: 18px; left: 18px; width: min(260px, 52vw);
+    background: var(--glass); border: 1px solid var(--border); border-radius: 14px;
+    padding: 10px 12px; backdrop-filter: blur(8px);
+  }
+  .bar-label { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 0.14em; color: rgba(255,255,255,0.78); margin-bottom: 4px; }
+  .bar-bg { width: 100%; height: 7px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin-bottom: 8px; }
+  .bar-bg:last-child { margin-bottom: 0; }
+  #hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff5d7a, #ffb36b); transition: width 0.15s; }
+  #stamina-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #43e8ff, #9b82ff); transition: width 0.1s; }
+
+  /* Boss Bar */
+  #boss-bar-wrap {
+    position: absolute; bottom: 92px; left: 50%; transform: translateX(-50%);
+    width: min(460px, 82vw); display: none;
+    background: rgba(15, 6, 20, 0.72); border: 1px solid rgba(255, 77, 109, 0.55);
+    border-radius: 14px; padding: 10px 14px; backdrop-filter: blur(8px);
+  }
+  #boss-name { font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #ff8fa3; text-align: center; margin-bottom: 6px; }
+  #boss-hp-bg { width: 100%; height: 9px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+  #boss-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ff2a5f, #c738ff); transition: width 0.2s; }
+
+  /* Interaction / Toast Prompt */
+  #interact-prompt {
+    position: absolute; bottom: 135px; left: 50%; transform: translateX(-50%);
+    padding: 8px 18px; border-radius: 999px; background: rgba(10,16,32,0.78);
+    border: 1px solid var(--gold); color: var(--gold); font-size: 12px; letter-spacing: 0.12em;
+    display: none; backdrop-filter: blur(8px);
+  }
+  #toast {
+    position: absolute; top: 64px; left: 50%; transform: translateX(-50%);
+    padding: 9px 20px; border-radius: 999px; background: rgba(10, 18, 36, 0.85);
+    border: 1px solid var(--cyan); color: #fff; font-size: 13px; letter-spacing: 0.08em;
+    opacity: 0; transition: opacity 0.35s; pointer-events: none; text-align: center;
+  }
+  #toast.show { opacity: 1; }
+
+  /* Crosshair / Lock-On Indicator */
+  #lockon-reticle {
+    position: fixed; width: 46px; height: 46px; border: 2px solid var(--danger);
+    border-radius: 50%; pointer-events: none; z-index: 11; display: none;
+    transform: translate(-50%, -50%); box-shadow: 0 0 16px var(--danger);
+  }
+
+  /* Modals (Map, Inventory/Upgrades, Pause, Ending) */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 40; display: none;
+    align-items: center; justify-content: center; padding: 16px;
+    background: rgba(4, 7, 16, 0.72); backdrop-filter: blur(10px);
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: min(680px, 95vw); max-height: 86vh; overflow-y: auto;
+    background: rgba(12, 18, 34, 0.92); border: 1px solid rgba(103, 240, 255, 0.28);
+    border-radius: 20px; padding: 22px; box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center;
+    border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 16px;
+  }
+  .modal-head h2 { margin: 0; font-weight: 400; letter-spacing: 0.16em; text-transform: uppercase; font-size: 18px; color: var(--gold); }
+  .close-btn { background: none; border: 1px solid var(--border); color: #fff; border-radius: 8px; padding: 5px 12px; cursor: pointer; }
+  .grid-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .item-card {
+    background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+    border-radius: 14px; padding: 13px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+  }
+  .item-card.locked { opacity: 0.5; }
+  .item-card h3 { margin: 0; font-size: 14px; color: #fff; }
+  .item-card p { margin: 0; font-size: 12px; color: rgba(220,232,255,0.75); line-height: 1.4; }
+  .card-btn {
+    padding: 8px 12px; border-radius: 10px; border: 1px solid var(--cyan);
+    background: rgba(103,240,255,0.14); color: #fff; cursor: pointer; font-size: 12px; letter-spacing: 0.08em;
+  }
+  .card-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+  #minimap-canvas {
+    width: 100%; height: 200px; border-radius: 12px; background: #070b15;
+    border: 1px solid var(--border); margin-bottom: 14px; display: block;
+  }
+
+  /* Mobile Touch Controls */
+  #mobile-controls {
+    position: fixed; inset: 0; z-index: 15; pointer-events: none; display: none;
+  }
+  #mobile-controls.show { display: block; }
+  #joy-base {
+    position: absolute; bottom: 96px; left: 24px; width: 112px; height: 112px;
+    border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.25);
+    pointer-events: auto; touch-action: none;
+  }
+  #joy-knob {
+    position: absolute; top: 50%; left: 50%; width: 46px; height: 46px;
+    transform: translate(-50%, -50%); border-radius: 50%;
+    background: radial-gradient(circle, rgba(103,240,255,0.85), rgba(103,240,255,0.3));
+    box-shadow: 0 0 18px rgba(103,240,255,0.45);
+  }
+  #touch-actions {
+    position: absolute; bottom: 26px; right: 18px;
+    display: grid; grid-template-columns: repeat(2, 62px); gap: 10px;
+    pointer-events: auto;
+  }
+  .t-btn {
+    width: 62px; height: 62px; border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.28); background: rgba(12, 18, 34, 0.62);
+    color: #fff; font-size: 11px; letter-spacing: 0.06em; font-weight: 600;
+    backdrop-filter: blur(6px); active: scale(0.95);
+  }
+  .t-btn.accent { border-color: var(--gold); color: var(--gold); }
+  #cam-touch-pad {
+    position: absolute; top: 64px; right: 0; width: 55vw; height: 55vh; pointer-events: auto;
+  }
+
+  @media (max-width: 760px) {
+    #quest-box { max-width: 195px; padding: 8px 10px; }
+    #quest-text { font-size: 11px; }
+    #vitals { bottom: 14px; left: 14px; width: 170px; padding: 7px 10px; }
+    #compass-wrap { width: 56vw; height: 28px; top: 10px; }
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<canvas id="game-canvas"></canvas>
+<div id="vignette"></div>
+<div id="lockon-reticle"></div>
+
+<!-- Title Screen -->
+<div id="title-screen">
+  <div class="subtitle-top">A Cinematic 3D Fantasy Adventure</div>
+  <h1 class="game-title">Dream Layers</h1>
+  <div class="tagline">Beyond Reality</div>
+  <button id="start-btn" class="btn-primary">Enter the Dream</button>
+  <div class="quality-row">
+    <span style="font-size:12px;color:#b8c8ee;letter-spacing:.1em;">GRAPHICS:</span>
+    <button class="pill-btn" data-q="low">Mobile / Low</button>
+    <button class="pill-btn active" data-q="medium">Balanced</button>
+    <button class="pill-btn" data-q="high">PC Ultra</button>
+  </div>
+  <div class="controls-hint">
+    <b>PC:</b> WASD Move • Mouse Orbit (Click Game) • Scroll Zoom • Shift Sprint • Space Jump / Double-Jump • C Roll • E Dream Pulse / Interact • Q Boss Lock-On • M Map • I Upgrades • P Pause<br/>
+    <b>Mobile:</b> Virtual Joystick • Right Screen Drag Camera • On-Screen Action Buttons
+  </div>
+</div>
+
+<!-- Layer Transition Banner -->
+<div id="layer-banner">
+  <div class="lb-num" id="lb-num">LAYER I</div>
+  <div class="lb-title" id="lb-title">Forgotten Forest</div>
+  <div class="lb-sub" id="lb-sub">Ancient canopies and whispering ruins</div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div id="compass-wrap"><div id="compass-track"></div></div>
+
+  <div id="quest-box">
+    <div id="layer-label">LAYER I • FORGOTTEN FOREST</div>
+    <div id="quest-text">Collect Dream Fragments and solve the Resonance Puzzle.</div>
+    <div id="fragment-count">
+      <span id="frag-ui">✦ Fragments: 0 / 15</span>
+      <span id="treas-ui">◆ Relics: 0 / 5</span>
+    </div>
+  </div>
+
+  <div id="top-right">
+    <div class="hud-btn-row">
+      <button class="hud-btn" id="btn-map">Map (M)</button>
+      <button class="hud-btn" id="btn-inv">Upgrades (I)</button>
+      <button class="hud-btn" id="btn-pause">Menu (P)</button>
+    </div>
+    <div id="env-badge">Day • Clear</div>
+  </div>
+
+  <div id="toast"></div>
+  <div id="interact-prompt">Press E — Interact</div>
+
+  <div id="boss-bar-wrap">
+    <div id="boss-name">MALAKOR — NIGHTMARE WARDEN</div>
+    <div id="boss-hp-bg"><div id="boss-hp-fill"></div></div>
+  </div>
+
+  <div id="vitals">
+    <div class="bar-label"><span>LUCIDITY (HP)</span><span id="hp-val">100 / 100</span></div>
+    <div class="bar-bg"><div id="hp-fill"></div></div>
+    <div class="bar-label"><span>STAMINA</span><span id="st-val">100%</span></div>
+    <div class="bar-bg"><div id="stamina-fill"></div></div>
+  </div>
+</div>
+
+<!-- Mobile Controls -->
+<div id="mobile-controls">
+  <div id="cam-touch-pad"></div>
+  <div id="joy-base"><div id="joy-knob"></div></div>
+  <div id="touch-actions">
+    <button class="t-btn accent" id="m-pulse">PULSE</button>
+    <button class="t-btn" id="m-jump">JUMP</button>
+    <button class="t-btn" id="m-roll">ROLL</button>
+    <button class="t-btn" id="m-sprint">RUN</button>
+  </div>
+</div>
+
+<!-- World Map Modal -->
+<div class="modal-backdrop" id="map-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Dream Atlas — World Map</h2>
+      <button class="close-btn" data-close="map-modal">Close</button>
+    </div>
+    <canvas id="minimap-canvas" width="600" height="200"></canvas>
+    <div class="grid-cards" id="layer-travel-grid"></div>
+  </div>
+</div>
+
+<!-- Inventory & Upgrades Modal -->
+<div class="modal-backdrop" id="inv-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Lucid Essence & Upgrades</h2>
+      <button class="close-btn" data-close="inv-modal">Close</button>
+    </div>
+    <div style="margin-bottom:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;font-size:13px;color:var(--cyan);">
+      <span id="essence-ui">Dream Essence: 0</span>
+      <span id="relic-list-ui">Hidden Relics: 0 / 5</span>
+    </div>
+    <div class="grid-cards" id="upgrade-grid"></div>
+  </div>
+</div>
+
+<!-- Pause / Settings Modal -->
+<div class="modal-backdrop" id="pause-modal">
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Dream Paused</h2>
+      <button class="close-btn" data-close="pause-modal">Resume</button>
+    </div>
+    <div class="grid-cards">
+      <div class="item-card">
+        <h3>Graphics Quality</h3>
+        <p>Adjust Bloom, shadows & resolution for PC or Mobile performance.</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="pill-btn" data-q="low">Low</button>
+          <button class="pill-btn" data-q="medium">Medium</button>
+          <button class="pill-btn" data-q="high">High</button>
+        </div>
+      </div>
+      <div class="item-card">
+        <h3>Dynamic Weather</h3>
+        <p>Cycle weather effects or leave on Automatic.</p>
+        <button class="card-btn" id="btn-weather">Weather: Auto</button>
+      </div>
+      <div class="item-card">
+        <h3>Audio & Music</h3>
+        <p>Toggle dynamic layer orchestral synth and 3D SFX.</p>
+        <button class="card-btn" id="btn-mute">Audio: ON</button>
+      </div>
+      <div class="item-card">
+        <h3>Touch Controls</h3>
+        <p>Force show/hide mobile joystick & buttons.</p>
+        <button class="card-btn" id="btn-touch-toggle">Toggle Mobile UI</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Ending Choice / Finale Modal -->
+<div class="modal-backdrop" id="ending-modal">
+  <div class="modal-card" style="text-align:center;">
+    <div class="modal-head">
+      <h2 id="ending-title">The Nexus Beyond Reality</h2>
+      <button class="close-btn" data-close="ending-modal">Close</button>
+    </div>
+    <p id="ending-desc" style="font-size:14px;line-height:1.7;color:#dce8ff;margin-bottom:20px;">
+      Every Dream Fragment resonates in harmony. Reality bends before you. Choose the fate of the Dream Layers:
+    </p>
+    <div class="grid-cards" id="ending-choices"></div>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+/* ============================================================
+   1. CONFIGURATION & LAYER DEFINITIONS
+============================================================ */
+const LAYERS = [
+  {
+    id: 0, code: 'LAYER I', name: 'Forgotten Forest',
+    sub: 'Ancient canopies, glowing flora & hidden temple ruins',
+    fogColor: 0x163038, skyTop: 0x163c5e, skyBot: 0x3b7a75,
+    ambient: 0x5c8f88, sunColor: 0xffe4b5, waterLevel: -1.8, waterColor: 0x1b6d7a,
+    groundColor: 0x264b36, accentColor: 0x55ffd2, weatherPool: ['clear', 'dust', 'rain'],
+    surface: 'grass', chord: [220, 261.63, 329.63, 392.0],
+    fragments: 3, puzzleDesc: 'Activate 3 Ancient Forest Shrines to reveal the hidden fragment'
+  },
+  {
+    id: 1, code: 'LAYER II', name: 'Crystal Caverns',
+    sub: 'Luminous crystal spires, reflective waters & echoing vaults',
+    fogColor: 0x101836, skyTop: 0x090d24, skyBot: 0x1e2c64,
+    ambient: 0x5577cc, sunColor: 0x99d6ff, waterLevel: -1.4, waterColor: 0x224c8a,
+    groundColor: 0x202744, accentColor: 0x67f0ff, weatherPool: ['dust', 'clear'],
+    surface: 'crystal', chord: [246.94, 293.66, 369.99, 493.88],
+    fragments: 3, puzzleDesc: 'Attune 3 Crystal Resonance Pillars in the underground temple'
+  },
+  {
+    id: 2, code: 'LAYER III', name: 'Floating Sky Kingdom',
+    sub: 'Celestial islands, cloud waterfalls & soaring sky-mantas',
+    fogColor: 0x567ba8, skyTop: 0x235599, skyBot: 0xb7dcff,
+    ambient: 0x9cc0e8, sunColor: 0xfff5d6, waterLevel: -26, waterColor: 0x77baff,
+    groundColor: 0x4b785d, accentColor: 0xffe27a, weatherPool: ['clear', 'snow', 'dust'],
+    surface: 'stone', chord: [261.63, 329.63, 392.0, 493.88],
+    fragments: 3, puzzleDesc: 'Ride updraft air currents & activate 3 Sky Beacons'
+  },
+  {
+    id: 3, code: 'LAYER IV', name: 'Neon Dream City',
+    sub: 'Holographic skyline, cybernetic avenues & flying traffic',
+    fogColor: 0x140d2b, skyTop: 0x0b061a, skyBot: 0x2e124d,
+    ambient: 0x6942a8, sunColor: 0xff66cc, waterLevel: -6, waterColor: 0x160e33,
+    groundColor: 0x16192b, accentColor: 0xff4fd8, weatherPool: ['rain', 'clear', 'dust'],
+    surface: 'neon', chord: [196.0, 233.08, 293.66, 349.23],
+    fragments: 3, puzzleDesc: 'Hack 3 Holo-Relays across the neon rooftops'
+  },
+  {
+    id: 4, code: 'LAYER V', name: 'Nightmare Realm',
+    sub: 'Twisted surreal spires, shifting paths & the Nightmare Warden',
+    fogColor: 0x1c0814, skyTop: 0x12030a, skyBot: 0x3b0b22,
+    ambient: 0x752642, sunColor: 0xff476f, waterLevel: -8, waterColor: 0x290717,
+    groundColor: 0x22101a, accentColor: 0xff3d6e, weatherPool: ['dust', 'rain', 'snow'],
+    surface: 'void', chord: [146.83, 174.61, 207.65, 293.66],
+    fragments: 3, puzzleDesc: 'Defeat Malakor (Lock-On: Q, Dream Pulse: E) & claim the final Fragments'
+  },
+  {
+    id: 5, code: 'BEYOND REALITY', name: 'Astral Horizon',
+    sub: 'Where all dreams converge — complete the Final Harmonic Trial',
+    fogColor: 0x1c2142, skyTop: 0x141738, skyBot: 0x695a9c,
+    ambient: 0xd4c6ff, sunColor: 0xfff0ba, waterLevel: -22, waterColor: 0x4b5ca8,
+    groundColor: 0x302e54, accentColor: 0xf5d38a, weatherPool: ['dust', 'clear'],
+    surface: 'crystal', chord: [293.66, 369.99, 440.0, 587.33],
+    fragments: 0, puzzleDesc: 'Awaken the 4 Celestial Anchors while evading Astral Waves, then approach the Nexus'
+  }
+];
+
+/* ============================================================
+   2. PROCEDURAL WEB AUDIO ENGINE
+============================================================ */
+class DreamAudio {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.padNodes = [];
+    this.weatherGain = null;
+    this.stepTimer = 0;
+  }
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = 0.34;
+    this.master.connect(this.ctx.destination);
+
+    // Continuous filtered noise for rain/wind weather ambience
+    const buf = this.ctx.createBuffer(1, this.ctx.sampleRate * 2, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const noise = this.ctx.createBufferSource();
+    noise.buffer = buf; noise.loop = true;
+    this.weatherFilter = this.ctx.createBiquadFilter();
+    this.weatherFilter.type = 'lowpass'; this.weatherFilter.frequency.value = 600;
+    this.weatherGain = this.ctx.createGain();
+    this.weatherGain.gain.value = 0.02;
+    noise.connect(this.weatherFilter);
+    this.weatherFilter.connect(this.weatherGain);
+    this.weatherGain.connect(this.master);
+    noise.start();
+  }
+  setMuted(m) {
+    this.muted = m;
+    if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 0.34, this.ctx.currentTime, 0.1);
+  }
+  setLayerMusic(layer, bossActive = false) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.padNodes.forEach(n => {
+      try { n.gain.gain.setTargetAtTime(0.0001, now, 0.6); n.osc.stop(now + 1.5); } catch {}
+    });
+    this.padNodes = [];
+    const freqs = bossActive ? [110, 116.54, 155.56, 220] : layer.chord;
+    freqs.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = bossActive ? (idx === 0 ? 'sawtooth' : 'triangle') : (idx % 2 === 0 ? 'sine' : 'triangle');
+      osc.frequency.value = f * (idx === 0 ? 0.5 : 1);
+      filter.type = 'lowpass';
+      filter.frequency.value = bossActive ? 520 : 880;
+      gain.gain.value = 0.001;
+      gain.gain.setTargetAtTime(bossActive ? 0.065 : 0.055, now, 1.2);
+      osc.connect(filter); filter.connect(gain); gain.connect(this.master);
+      osc.start();
+      this.padNodes.push({ osc, gain });
+    });
+  }
+  setWeatherSound(type) {
+    if (!this.ctx || !this.weatherGain) return;
+    const now = this.ctx.currentTime;
+    if (type === 'rain') {
+      this.weatherFilter.frequency.setTargetAtTime(1400, now, 0.5);
+      this.weatherGain.gain.setTargetAtTime(0.11, now, 0.5);
+    } else if (type === 'snow') {
+      this.weatherFilter.frequency.setTargetAtTime(420, now, 0.5);
+      this.weatherGain.gain.setTargetAtTime(0.06, now, 0.5);
+    } else {
+      this.weatherFilter.frequency.setTargetAtTime(300, now, 0.5);
+      this.weatherGain.gain.setTargetAtTime(0.025, now, 0.5);
+    }
+  }
+  playFootstep(surface) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    let f = 130, dur = 0.07, type = 'triangle';
+    if (surface === 'water') { f = 290 + Math.random()*120; dur = 0.12; type = 'sine'; }
+    else if (surface === 'crystal') { f = 780 + Math.random()*220; dur = 0.09; type = 'sine'; }
+    else if (surface === 'neon') { f = 210 + Math.random()*50; dur = 0.06; type = 'square'; }
+    else if (surface === 'stone') { f = 175 + Math.random()*40; dur = 0.06; type = 'triangle'; }
+    else if (surface === 'void') { f = 95 + Math.random()*30; dur = 0.1; type = 'sawtooth'; }
+    osc.type = type; osc.frequency.setValueAtTime(f, now);
+    osc.frequency.exponentialRampToValueAtTime(Math.max(40, f * 0.45), now + dur);
+    g.gain.setValueAtTime(surface === 'crystal' ? 0.06 : 0.08, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(g); g.connect(this.master);
+    osc.start(now); osc.stop(now + dur);
+  }
+  playChime(base = 523.25, notes = [1, 1.25, 1.5]) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    notes.forEach((m, i) => {
+      const osc = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = base * m;
+      g.gain.setValueAtTime(0.001, now + i * 0.09);
+      g.gain.linearRampToValueAtTime(0.16, now + i * 0.09 + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.55);
+      osc.connect(g); g.connect(this.master);
+      osc.start(now + i * 0.09); osc.stop(now + i * 0.09 + 0.6);
+    });
+  }
+  playPulse() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(340, now);
+    osc.frequency.exponentialRampToValueAtTime(90, now + 0.35);
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+    osc.connect(g); g.connect(this.master);
+    osc.start(now); osc.stop(now + 0.4);
+  }
+  playHurt() {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(160, now);
+    osc.frequency.exponentialRampToValueAtTime(55, now + 0.25);
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+    osc.connect(g); g.connect(this.master);
+    osc.start(now); osc.stop(now + 0.3);
+  }
+}
+const audio = new DreamAudio();
+
+/* ============================================================
+   3. GAME STATE
+============================================================ */
+const isMobileDevice = window.innerWidth < 820 || ('ontouchstart' in window);
+const state = {
+  started: false,
+  paused: false,
+  quality: isMobileDevice ? 'low' : 'medium',
+  currentLayer: 0,
+  dayTime: 0.28, // 0..1 day-night cycle
+  weatherMode: 'auto',
+  activeWeather: 'clear',
+  weatherTimer: 25,
+  freeRoamUnlocked: false,
+  flightUnlocked: false,
+  endingAchieved: null,
+  essence: 0,
+  collectedFragments: new Set(), // 'layerId-idx'
+  collectedRelics: new Set(),    // 'layerId'
+  solvedPuzzles: new Set(),      // layerId
+  bossDefeated: false,
+  finalTrialDone: false,
+  upgrades: {
+    stride: 0,    // speed & double jump
+    pulse: 0,     // pulse power & radius
+    stamina: 0,   // max stamina & regen
+    shield: 0     // max HP & roll invulnerability
+  },
+  hp: 100, maxHp: 100,
+  stamina: 100, maxStamina: 100
+};
+
+/* ============================================================
+   4. THREE.JS RENDERER, SCENE, COMPOSER (BLOOM + PBR)
+============================================================ */
+const canvas = document.getElementById('game-canvas');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !isMobileDevice, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.15, 360);
+
+const composer = new EffectComposer(renderer);
+const renderPass = new RenderPass(scene, camera);
+composer.addPass(renderPass);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.52, 0.45, 0.72);
+composer.addPass(bloomPass);
+
+function applyQuality(q) {
+  state.quality = q;
+  document.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('active', b.dataset.q === q));
+  const dpr = q === 'high' ? Math.min(window.devicePixelRatio, 2) : (q === 'medium' ? Math.min(window.devicePixelRatio, 1.35) : 0.9);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  composer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = q !== 'low';
+  bloomPass.enabled = q !== 'low';
+  bloomPass.strength = q === 'high' ? 0.6 : 0.42;
+  sunLight.shadow.mapSize.set(q === 'high' ? 2048 : 1024, q === 'high' ? 2048 : 1024);
+}
+
+// Lights
+const hemiLight = new THREE.HemisphereLight(0x88bbff, 0x223344, 0.95);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xfff0d0, 1.8);
+sunLight.position.set(45, 65, 35);
+sunLight.castShadow = true;
+sunLight.shadow.camera.near = 5;
+sunLight.shadow.camera.far = 210;
+const sc = 65;
+sunLight.shadow.camera.left = -sc; sunLight.shadow.camera.right = sc;
+sunLight.shadow.camera.top = sc; sunLight.shadow.camera.bottom = -sc;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+
+// Procedural Sky Dome Shader
+const skyMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide, depthWrite: false,
+  uniforms: {
+    topColor: { value: new THREE.Color(0x163c5e) },
+    bottomColor: { value: new THREE.Color(0x3b7a75) },
+    sunDir: { value: new THREE.Vector3(0.4, 0.6, 0.3).normalize() },
+    time: { value: 0 }
+  },
+  vertexShader: `
+    varying vec3 vPos;
+    void main() {
+      vPos = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform vec3 topColor;
+    uniform vec3 bottomColor;
+    uniform vec3 sunDir;
+    uniform float time;
+    varying vec3 vPos;
+    void main() {
+      float h = clamp(vPos.y * 0.5 + 0.5, 0.0, 1.0);
+      vec3 col = mix(bottomColor, topColor, pow(h, 0.65));
+      float sunAmt = max(dot(normalize(vPos), sunDir), 0.0);
+      col += vec3(1.0, 0.92, 0.72) * pow(sunAmt, 42.0) * 0.95;
+      col += vec3(0.9, 0.78, 0.6) * pow(sunAmt, 6.0) * 0.18;
+      // Subtle stars at high altitude
+      float star = fract(sin(dot(floor(vPos * 180.0), vec3(12.9898,78.233,37.719))) * 43758.5453);
+      if (star > 0.9965 && vPos.y > 0.1) col += vec3(0.85, 0.92, 1.0) * (0.4 + 0.4 * sin(time * 2.0 + star * 50.0));
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(260, 24, 16), skyMat);
+scene.add(skyDome);
+
+/* ============================================================
+   5. EXPLORER CHARACTER WITH PROCEDURAL ANIMATION & CAPE PHYSICS
+============================================================ */
+function createExplorer() {
+  const root = new THREE.Group();
+  const bodyPivot = new THREE.Group();
+  root.add(bodyPivot);
+
+  const suitMat = new THREE.MeshStandardMaterial({ color: 0x24304a, roughness: 0.45, metalness: 0.35 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: 0xf5d38a, roughness: 0.25, metalness: 0.85 });
+  const glowMat = new THREE.MeshStandardMaterial({ color: 0x67f0ff, emissive: 0x67f0ff, emissiveIntensity: 2.2, roughness: 0.2 });
+  const capeMat = new THREE.MeshStandardMaterial({ color: 0x1e4c78, emissive: 0x0b2240, roughness: 0.65, side: THREE.DoubleSide });
+
+  // Torso
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.52, 6, 12), suitMat);
+  torso.position.y = 1.18; torso.castShadow = true;
+  bodyPivot.add(torso);
+
+  // Chest crystal emblem
+  const emblem = new THREE.Mesh(new THREE.OctahedronGeometry(0.1), glowMat);
+  emblem.position.set(0, 1.28, 0.27);
+  bodyPivot.add(emblem);
+
+  // Shoulder pauldrons
+  [-0.34, 0.34].forEach(x => {
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), trimMat);
+    p.position.set(x, 1.44, 0); bodyPivot.add(p);
+  });
+
+  // Head + Visor + Hair Strands
+  const headGroup = new THREE.Group();
+  headGroup.position.set(0, 1.72, 0);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 14, 12), suitMat);
+  head.castShadow = true; headGroup.add(head);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.08, 0.14), glowMat);
+  visor.position.set(0, 0.02, 0.17); headGroup.add(visor);
+  // Flowing Hair Ribbon
+  const hairSegments = [];
+  for (let i = 0; i < 4; i++) {
+    const seg = new THREE.Mesh(new THREE.BoxGeometry(0.16 - i*0.02, 0.05, 0.2), trimMat);
+    seg.position.set(0, 0.06 - i * 0.06, -0.18 - i * 0.14);
+    headGroup.add(seg); hairSegments.push(seg);
+  }
+  bodyPivot.add(headGroup);
+
+  // Limbs
+  const makeLimb = (r, len, x, y) => {
+    const g = new THREE.Group(); g.position.set(x, y, 0);
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 8), suitMat);
+    m.position.y = -len * 0.5; m.castShadow = true; g.add(m);
+    bodyPivot.add(g);
+    return g;
+  };
+  const armL = makeLimb(0.085, 0.45, -0.36, 1.42);
+  const armR = makeLimb(0.085, 0.45, 0.36, 1.42);
+  const legL = makeLimb(0.10, 0.52, -0.15, 0.82);
+  const legR = makeLimb(0.10, 0.52, 0.15, 0.82);
+
+  // Multi-segment dynamic Cloth Cape
+  const capeSegments = [];
+  for (let i = 0; i < 5; i++) {
+    const w = 0.46 + i * 0.07;
+    const seg = new THREE.Mesh(new THREE.PlaneGeometry(w, 0.26), capeMat);
+    seg.position.set(0, 1.45 - i * 0.22, -0.24 - i * 0.08);
+    seg.rotation.x = 0.15;
+    bodyPivot.add(seg);
+    capeSegments.push(seg);
+  }
+
+  // Dream Pulse Ring FX
+  const pulseRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.4, 0.72, 32),
+    new THREE.MeshBasicMaterial({ color: 0x67f0ff, side: THREE.DoubleSide, transparent: true, opacity: 0 })
+  );
+  pulseRing.rotation.x = -Math.PI / 2;
+  pulseRing.position.y = 0.6;
+  root.add(pulseRing);
+
+  return { root, bodyPivot, headGroup, armL, armR, legL, legR, capeSegments, hairSegments, pulseRing };
+}
+
+const explorer = createExplorer();
+scene.add(explorer.root);
+
+const player = {
+  pos: new THREE.Vector3(0, 4, 18),
+  vel: new THREE.Vector3(),
+  yaw: Math.PI,
+  grounded: false,
+  swimming: false,
+  jumpsLeft: 1,
+  rolling: 0,
+  rollDir: new THREE.Vector3(),
+  pulseCooldown: 0,
+  pulseVisual: 0,
+  invuln: 0,
+  animTime: 0,
+  speedRatio: 0
+};
+
+/* ============================================================
+   6. ANALYTICAL TERRAIN HEIGHT & WORLD BUILDER FOR ALL 6 REALMS
+============================================================ */
+function getTerrainHeight(layerId, x, z) {
+  const r = Math.hypot(x, z);
+  if (layerId === 0) { // Forgotten Forest: rolling hills + central valley lake + waterfall cliff
+    let h = Math.sin(x * 0.06) * Math.cos(z * 0.06) * 3.8 + Math.sin(x * 0.13 + z * 0.09) * 1.1;
+    // Lake basin near (-18, -14)
+    const lakeDist = Math.hypot(x + 18, z + 14);
+    if (lakeDist < 20) h -= (1 - lakeDist / 20) * 5.2;
+    // Waterfall cliff at north (z < -36)
+    if (z < -32) h += Math.min(16, (-32 - z) * 0.65);
+    return h;
+  }
+  if (layerId === 1) { // Crystal Caverns: sunken reflective basin + raised temple ring
+    let h = Math.sin(x * 0.08) * Math.sin(z * 0.08) * 2.4;
+    if (r < 18) h -= (1 - r / 18) * 2.6;
+    if (r > 48) h += (r - 48) * 0.45;
+    return h;
+  }
+  if (layerId === 2) { // Floating Sky Kingdom: central island + void abyss outside (platforms carry player)
+    if (r < 22) return 2.5 + Math.cos(r * 0.12) * 1.2;
+    return -35;
+  }
+  if (layerId === 3) { // Neon Dream City: flat cyber streets with sunken canal
+    if (Math.abs(x) < 5 && z < -10 && z > -55) return -3.5;
+    return 0;
+  }
+  if (layerId === 4) { // Nightmare Realm: jagged arena + twisted rim
+    let h = Math.sin(x * 0.11) * Math.cos(z * 0.11) * 1.8;
+    if (r < 24) h *= 0.35; // flatter boss arena center
+    if (r > 52) h += (r - 52) * 0.5;
+    return h;
+  }
+  // Layer 5: Beyond Reality — celestial sanctuary platform
+  if (r < 34) return 0.6 * Math.cos(r * 0.15);
+  return -30;
+}
+
+// Current Layer Dynamic Objects
+let layerGroup = new THREE.Group();
+scene.add(layerGroup);
+
+let platforms = [];      // { minX, maxX, minZ, maxZ, topY, moving?, basePos?, phase? }
+let updrafts = [];       // { x, z, radius, topY }
+let fragments = [];      // { id, mesh, pos, hiddenUntilPuzzle }
+let relicObj = null;     // { id, mesh, pos }
+let puzzleNodes = [];    // { mesh, pos, active, ring }
+let portalObj = null;    // { pos, mesh, targetLayer }
+let swayMeshes = [];     // trees/grass that sway in wind
+let animatedEntities = []; // sky mantas, neon cars, clouds, waterfalls, wisps
+let boss = null;
+let bossProjectiles = [];
+let finalAnchors = [];
+let nexusObj = null;
+let waterMesh = null;
+
+function clearLayer() {
+  scene.remove(layerGroup);
+  layerGroup.traverse(o => {
+    if (o.geometry) o.geometry.dispose();
+    if (o.material) {
+      if (Array.isArray(o.material)) o.material.forEach(m => m.dispose());
+      else o.material.dispose();
+    }
+  });
+  layerGroup = new THREE.Group();
+  scene.add(layerGroup);
+  platforms = []; updrafts = []; fragments = []; relicObj = null;
+  puzzleNodes = []; portalObj = null; swayMeshes = []; animatedEntities = [];
+  boss = null; bossProjectiles = []; finalAnchors = []; nexusObj = null; waterMesh = null;
+  document.getElementById('boss-bar-wrap').style.display = 'none';
+}
+
+function addBoxPlatform(x, y, z, w, h, d, color, emissive = 0x000000, moving = null) {
+  const mat = new THREE.MeshStandardMaterial({
+    color, emissive, emissiveIntensity: emissive ? 0.45 : 0, roughness: 0.4, metalness: 0.3
+  });
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  mesh.position.set(x, y - h / 2, z);
+  mesh.receiveShadow = true; mesh.castShadow = true;
+  layerGroup.add(mesh);
+  const p = { mesh, w, h, d, minX: x - w/2, maxX: x + w/2, minZ: z - d/2, maxZ: z + d/2, topY: y, moving, baseX: x, baseY: y, baseZ: z };
+  platforms.push(p);
+  return p;
+}
+
+function addVolumetricShaft(x, y, z, color, height = 28, radius = 4.5) {
+  const geo = new THREE.ConeGeometry(radius, height, 14, 1, true);
+  const mat = new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity: 0.085, side: THREE.DoubleSide,
+    depthWrite: false, blending: THREE.AdditiveBlending
+  });
+  const cone = new THREE.Mesh(geo, mat);
+  cone.position.set(x, y + height * 0.45, z);
+  cone.rotation.z = 0.14;
+  layerGroup.add(cone);
+}
+
+function spawnFragment(layerId, idx, x, y, z, hiddenUntilPuzzle = false) {
+  const key = `${layerId}-${idx}`;
+  if (state.collectedFragments.has(key)) return;
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.62, 0),
+    new THREE.MeshStandardMaterial({ color: 0xffe28a, emissive: 0xffb84d, emissiveIntensity: 2.2, roughness: 0.15, metalness: 0.6 })
+  );
+  const halo = new THREE.Mesh(
+    new THREE.TorusGeometry(0.95, 0.045, 8, 28),
+    new THREE.MeshBasicMaterial({ color: 0x67f0ff, transparent: true, opacity: 0.85 })
+  );
+  g.add(core, halo);
+  g.position.set(x, y, z);
+  const unlocked = !hiddenUntilPuzzle || state.solvedPuzzles.has(layerId);
+  g.visible = unlocked;
+  layerGroup.add(g);
+  fragments.push({ id: key, mesh: g, halo, pos: new THREE.Vector3(x, y, z), hiddenUntilPuzzle, unlocked });
+}
+
+function spawnRelic(layerId, x, y, z) {
+  const key = `relic-${layerId}`;
+  if (state.collectedRelics.has(key)) return;
+  const mesh = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.55, 0),
+    new THREE.MeshStandardMaterial({ color: 0xd980ff, emissive: 0xb24dff, emissiveIntensity: 2.4, metalness: 0.8, roughness: 0.1 })
+  );
+  mesh.position.set(x, y, z);
+  layerGroup.add(mesh);
+  relicObj = { id: key, mesh, pos: new THREE.Vector3(x, y, z) };
+}
+
+function spawnPuzzlePillar(x, y, z, accentColor) {
+  const g = new THREE.Group();
+  const base = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.55, 0.72, 2.6, 8),
+    new THREE.MeshStandardMaterial({ color: 0x2a334d, roughness: 0.5, metalness: 0.4 })
+  );
+  base.position.y = 1.3; base.castShadow = true;
+  const orb = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.45),
+    new THREE.MeshStandardMaterial({ color: accentColor, emissive: accentColor, emissiveIntensity: 0.6 })
+  );
+  orb.position.y = 3.0;
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(0.85, 0.05, 8, 24),
+    new THREE.MeshBasicMaterial({ color: accentColor, transparent: true, opacity: 0.35 })
+  );
+  ring.rotation.x = Math.PI / 2; ring.position.y = 0.25;
+  g.add(base, orb, ring);
+  g.position.set(x, y, z);
+  layerGroup.add(g);
+  puzzleNodes.push({ mesh: g, orb, ring, pos: new THREE.Vector3(x, y, z), active: state.solvedPuzzles.has(state.currentLayer) });
+}
+
+function spawnPortal(x, y, z, targetLayer, color) {
+  const g = new THREE.Group();
+  const torus = new THREE.Mesh(
+    new THREE.TorusGeometry(2.3, 0.22, 12, 36),
+    new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.9, metalness: 0.7, roughness: 0.2 })
+  );
+  const swirl = new THREE.Mesh(
+    new THREE.CircleGeometry(2.1, 24),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+  );
+  g.add(torus, swirl);
+  g.position.set(x, y + 2.5, z);
+  layerGroup.add(g);
+  portalObj = { mesh: g, pos: new THREE.Vector3(x, y + 1.5, z), targetLayer };
+}
+
+function buildTerrainMesh(layer) {
+  if (layer.id === 2 || layer.id === 5) {
+    // Floating Main Island for Sky Kingdom or Beyond Reality
+    const rad = layer.id === 2 ? 22 : 34;
+    const isl = new THREE.Mesh(
+      new THREE.CylinderGeometry(rad, rad * 0.45, 9, 28),
+      new THREE.MeshStandardMaterial({ color: layer.groundColor, roughness: 0.75, metalness: 0.15 })
+    );
+    isl.position.y = -2.2; isl.receiveShadow = true;
+    layerGroup.add(isl);
+    return;
+  }
+  const size = 160, segs = state.quality === 'low' ? 42 : 68;
+  const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    pos.setY(i, getTerrainHeight(layer.id, x, z));
+  }
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({
+    color: layer.groundColor, roughness: layer.id === 3 ? 0.35 : 0.85,
+    metalness: layer.id === 3 ? 0.6 : 0.08
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.receiveShadow = true;
+  layerGroup.add(mesh);
+}
+
+function buildWaterAndClouds(layer) {
+  // Reflective Water Plane
+  const wGeo = new THREE.PlaneGeometry(170, 170, 24, 24);
+  wGeo.rotateX(-Math.PI / 2);
+  const wMat = new THREE.MeshPhysicalMaterial({
+    color: layer.waterColor, roughness: 0.12, metalness: 0.35,
+    transparent: true, opacity: 0.78, clearcoat: 1.0, clearcoatRoughness: 0.1
+  });
+  waterMesh = new THREE.Mesh(wGeo, wMat);
+  waterMesh.position.y = layer.waterLevel;
+  layerGroup.add(waterMesh);
+
+  // Animated Clouds
+  const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: layer.id === 2 ? 0.65 : 0.32, roughness: 1 });
+  const count = state.quality === 'low' ? 8 : 16;
+  for (let i = 0; i < count; i++) {
+    const cg = new THREE.Group();
+    for (let j = 0; j < 3; j++) {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(3.2 + Math.random()*2.5, 8, 6), cloudMat);
+      puff.scale.set(1.6, 0.55, 1.1);
+      puff.position.set(j * 3 - 3, Math.random() * 0.8, Math.random() * 2);
+      cg.add(puff);
+    }
+    const cy = layer.id === 2 ? (-10 + Math.random() * 34) : (34 + Math.random() * 14);
+    cg.position.set((Math.random()-0.5)*150, cy, (Math.random()-0.5)*150);
+    layerGroup.add(cg);
+    animatedEntities.push({ type: 'cloud', mesh: cg, speed: 0.8 + Math.random() * 1.4 });
+  }
+}
+
+function buildLayer(layerId) {
+  clearLayer();
+  state.currentLayer = layerId;
+  const layer = LAYERS[layerId];
+
+  // Atmosphere & Fog
+  scene.fog = new THREE.FogExp2(layer.fogColor, layerId === 2 ? 0.0085 : 0.0135);
+  skyMat.uniforms.topColor.value.setHex(layer.skyTop);
+  skyMat.uniforms.bottomColor.value.setHex(layer.skyBot);
+  hemiLight.color.setHex(layer.ambient);
+  sunLight.color.setHex(layer.sunColor);
+
+  buildTerrainMesh(layer);
+  buildWaterAndClouds(layer);
+
+  // Reset Player Spawn
+  player.pos.set(0, Math.max(getTerrainHeight(layerId, 0, 14), 2) + 2, 14);
+  player.vel.set(0, 0, 0);
+  player.yaw = Math.PI;
+
+  /* ---- LAYER 1: FORGOTTEN FOREST ---- */
+  if (layerId === 0) {
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.9 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x1e6644, roughness: 0.75 });
+    const glowPlantMat = new THREE.MeshStandardMaterial({ color: 0x55ffd2, emissive: 0x22d8a8, emissiveIntensity: 1.8 });
+
+    // Ancient Giant Trees + Wind-swaying canopies
+    for (let i = 0; i < (state.quality === 'low' ? 32 : 55); i++) {
+      const a = Math.random() * Math.PI * 2, d = 14 + Math.random() * 52;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const y = getTerrainHeight(0, x, z);
+      if (y < layer.waterLevel + 0.5) continue;
+      const scale = 0.9 + Math.random() * 1.4;
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32*scale, 0.58*scale, 5.5*scale, 7), trunkMat);
+      trunk.position.y = 2.7*scale; trunk.castShadow = true;
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6*scale, 1), leafMat);
+      crown.position.y = 6.2*scale; crown.castShadow = true;
+      tree.add(trunk, crown);
+      tree.position.set(x, y, z);
+      layerGroup.add(tree);
+      swayMeshes.push({ mesh: tree, phase: Math.random() * 6.28, amp: 0.025 });
+
+      if (i % 3 === 0) {
+        const mush = new THREE.Mesh(new THREE.ConeGeometry(0.45, 0.5, 7), glowPlantMat);
+        mush.position.set(x + 1.4, y + 0.3, z + 0.8);
+        layerGroup.add(mush);
+      }
+    }
+
+    // Waterfall cascading into the forest lake
+    const wf = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.5, 19),
+      new THREE.MeshBasicMaterial({ color: 0x7ef3ff, transparent: true, opacity: 0.62, side: THREE.DoubleSide })
+    );
+    wf.position.set(-18, 6.5, -36);
+    layerGroup.add(wf);
+    animatedEntities.push({ type: 'waterfall', mesh: wf });
+    addVolumetricShaft(-18, 2, -26, 0x99ffe6, 30, 6);
+    addVolumetricShaft(18, 2, -8, 0xffe8a3, 28, 5);
+
+    // Ruin Parkour Arches
+    addBoxPlatform(14, 3.2, 4, 4.5, 1, 4.5, 0x5c6662);
+    addBoxPlatform(20, 5.6, -3, 4.5, 1, 4.5, 0x5c6662);
+    addBoxPlatform(26, 8.2, -10, 6, 1.2, 6, 0x67756f);
+
+    // Forest Wildlife Wisps
+    for (let i = 0; i < 10; i++) {
+      const wisp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), glowPlantMat);
+      wisp.position.set((Math.random()-0.5)*50, 3 + Math.random()*3, (Math.random()-0.5)*50);
+      layerGroup.add(wisp);
+      animatedEntities.push({ type: 'wisp', mesh: wisp, base: wisp.position.clone(), phase: Math.random()*6 });
+    }
+
+    // 3 Puzzle Shrines
+    spawnPuzzlePillar(-14, getTerrainHeight(0, -14, 4), 4, 0x55ffd2);
+    spawnPuzzlePillar(12, getTerrainHeight(0, 12, -18), -18, 0x55ffd2);
+    spawnPuzzlePillar(-4, getTerrainHeight(0, -4, -26), -26, 0x55ffd2);
+
+    // 3 Fragments + Hidden Relic behind waterfall cliff
+    spawnFragment(0, 0, 26, 9.6, -10, false);
+    spawnFragment(0, 1, -24, getTerrainHeight(0, -24, -14) + 2.4, -14, false);
+    spawnFragment(0, 2, 0, getTerrainHeight(0, 0, -12) + 2.2, -12, true);
+    spawnRelic(0, -18, 12.2, -46);
+    addBoxPlatform(-18, 11, -46, 8, 1.4, 8, 0x4b5c56);
+    addBoxPlatform(-18, 6.2, -40, 4.5, 1, 4.5, 0x4b5c56);
+
+    spawnPortal(0, getTerrainHeight(0, 0, -30), -30, 1, 0x67f0ff);
+  }
+
+  /* ---- LAYER 2: CRYSTAL CAVERNS ---- */
+  else if (layerId === 1) {
+    const crysColors = [0x4de8ff, 0x8f6bff, 0x55ffce];
+    for (let i = 0; i < (state.quality === 'low' ? 35 : 60); i++) {
+      const a = Math.random() * Math.PI * 2, d = 12 + Math.random() * 52;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const y = getTerrainHeight(1, x, z);
+      const col = crysColors[i % crysColors.length];
+      const h = 3 + Math.random() * 11;
+      const crys = new THREE.Mesh(
+        new THREE.ConeGeometry(0.6 + Math.random()*1.1, h, 5),
+        new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.75, roughness: 0.12, metalness: 0.5 })
+      );
+      crys.position.set(x, y + h * 0.4, z);
+      crys.rotation.set((Math.random()-0.5)*0.4, Math.random()*3, (Math.random()-0.5)*0.4);
+      layerGroup.add(crys);
+    }
+    // Underground Temple Dais in center
+    addBoxPlatform(0, 1.6, -4, 12, 1.5, 12, 0x2c365e, 0x162452);
+    addBoxPlatform(-16, 4.2, -16, 5, 1, 5, 0x3b4d85, 0x224488);
+    addBoxPlatform(-24, 7.2, -24, 6, 1, 6, 0x3b4d85, 0x224488);
+    addVolumetricShaft(0, 1, -4, 0x67f0ff, 34, 7);
+
+    spawnPuzzlePillar(-10, getTerrainHeight(1, -10, 6), 6, 0x67f0ff);
+    spawnPuzzlePillar(14, getTerrainHeight(1, 14, -8), -8, 0x8f6bff);
+    spawnPuzzlePillar(0, getTerrainHeight(1, 0, -24), -24, 0x55ffce);
+
+    spawnFragment(1, 0, -24, 8.8, -24, false);
+    spawnFragment(1, 1, 22, getTerrainHeight(1, 22, 12) + 2.2, 12, false);
+    spawnFragment(1, 2, 0, 3.2, -4, true);
+    spawnRelic(1, 30, getTerrainHeight(1, 30, -28) + 2.2, -28);
+
+    spawnPortal(0, getTerrainHeight(1, 0, -36), -36, 2, 0xffe27a);
+  }
+
+  /* ---- LAYER 3: FLOATING SKY KINGDOM ---- */
+  else if (layerId === 2) {
+    // Central Sanctuary Island
+    addBoxPlatform(0, 2.6, 0, 30, 2, 30, 0x528265);
+    // Floating Islands + Light Bridges
+    addBoxPlatform(0, 3.0, -24, 5, 0.5, 18, 0x88f4ff, 0x44ccff); // bridge north
+    addBoxPlatform(0, 4.2, -42, 18, 3, 18, 0x5b8f6f);          // north sky temple
+    addBoxPlatform(26, 6.0, -10, 14, 3, 14, 0x5b8f6f);         // east island
+    addBoxPlatform(-26, 8.5, -18, 14, 3, 14, 0x5b8f6f);        // west high island
+    addBoxPlatform(24, 12.0, -36, 12, 2.5, 12, 0x6b9c7e);      // upper relic island
+
+    // Updraft Air Currents (launch player upward!)
+    const addUpdraft = (x, y, z, topY) => {
+      updrafts.push({ x, z, radius: 3.8, topY });
+      const cyl = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.6, 3.2, topY - y, 14, 1, true),
+        new THREE.MeshBasicMaterial({ color: 0xaaf7ff, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false })
+      );
+      cyl.position.set(x, y + (topY - y)/2, z);
+      layerGroup.add(cyl);
+      animatedEntities.push({ type: 'spin', mesh: cyl, speed: 2.2 });
+    };
+    addUpdraft(15, 2, -6, 11);
+    addUpdraft(-15, 2, -10, 13);
+    addUpdraft(24, 6, -23, 16);
+
+    // Waterfall pouring into clouds
+    const wf = new THREE.Mesh(
+      new THREE.PlaneGeometry(5, 28),
+      new THREE.MeshBasicMaterial({ color: 0x99f0ff, transparent: true, opacity: 0.58, side: THREE.DoubleSide })
+    );
+    wf.position.set(0, -10, -51);
+    layerGroup.add(wf);
+
+    // Giant Flying Sky-Mantas
+    const mantaMat = new THREE.MeshStandardMaterial({ color: 0xffe49e, emissive: 0x886622, roughness: 0.3 });
+    for (let i = 0; i < 4; i++) {
+      const mg = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.ConeGeometry(2.4, 5.5, 4), mantaMat);
+      body.rotation.x = Math.PI / 2; body.scale.set(1.8, 1, 0.25);
+      mg.add(body);
+      layerGroup.add(mg);
+      animatedEntities.push({ type: 'manta', mesh: mg, radius: 34 + i*7, height: 15 + i*4, speed: 0.28 + i*0.06, phase: i * 1.6 });
+    }
+
+    spawnPuzzlePillar(26, 6.0, -10, 0xffe27a);
+    spawnPuzzlePillar(-26, 8.5, -18, 0xffe27a);
+    spawnPuzzlePillar(0, 4.2, -38, 0xffe27a);
+
+    spawnFragment(2, 0, 26, 8.0, -14, false);
+    spawnFragment(2, 1, -26, 10.5, -22, false);
+    spawnFragment(2, 2, 0, 6.4, -42, true);
+    spawnRelic(2, 24, 14.0, -36);
+
+    spawnPortal(0, 4.2, -48, 3, 0xff4fd8);
+  }
+
+  /* ---- LAYER 4: NEON DREAM CITY ---- */
+  else if (layerId === 3) {
+    // Glowing Neon Grid Street Lines
+    const grid = new THREE.GridHelper(130, 32, 0xff4fd8, 0x263366);
+    grid.position.y = 0.06;
+    layerGroup.add(grid);
+
+    const bldgPalette = [0x141a33, 0x1a1538, 0x102136];
+    const neonCols = [0xff4fd8, 0x4de8ff, 0x9b5cff, 0xffe066];
+    // Parkour Skyscraper Rooftops
+    addBoxPlatform(-16, 4, -8, 10, 4, 10, 0x192040, 0x091633);
+    addBoxPlatform(-16, 8, -22, 10, 8, 10, 0x192040, 0x1c0b33);
+    addBoxPlatform(-2, 11, -26, 12, 1, 6, 0x252d52, 0x224477); // skyway
+    addBoxPlatform(16, 11, -26, 12, 11, 12, 0x1b183d, 0x240b38);
+    addBoxPlatform(16, 5.5, -8, 10, 5.5, 10, 0x182542, 0x0b2038);
+
+    // Surrounding Tall Skyline Towers with Holograms
+    for (let i = 0; i < 28; i++) {
+      const a = (i / 28) * Math.PI * 2;
+      const d = 38 + (i % 3) * 12;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const h = 16 + (i * 7) % 28;
+      const col = neonCols[i % neonCols.length];
+      const tower = new THREE.Mesh(
+        new THREE.BoxGeometry(8, h, 8),
+        new THREE.MeshStandardMaterial({ color: bldgPalette[i % 3], roughness: 0.3, metalness: 0.7 })
+      );
+      tower.position.set(x, h / 2, z);
+      layerGroup.add(tower);
+      const strip = new THREE.Mesh(
+        new THREE.BoxGeometry(8.2, 0.45, 8.2),
+        new THREE.MeshBasicMaterial({ color: col })
+      );
+      strip.position.set(x, h - 1.5, z);
+      layerGroup.add(strip);
+      if (i % 4 === 0) {
+        const holo = new THREE.Mesh(
+          new THREE.TorusGeometry(3.2, 0.12, 8, 24),
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7 })
+        );
+        holo.position.set(x, h + 4, z);
+        layerGroup.add(holo);
+        animatedEntities.push({ type: 'spin', mesh: holo, speed: 1.1 });
+      }
+    }
+
+    // Flying Neon Traffic
+    for (let i = 0; i < 16; i++) {
+      const car = new THREE.Mesh(
+        new THREE.BoxGeometry(1.2, 0.45, 3.0),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x4de8ff : 0xff4fd8 })
+      );
+      car.position.set(-55 + Math.random()*110, 9 + (i%4)*5, -45 + (i%5)*18);
+      layerGroup.add(car);
+      animatedEntities.push({ type: 'traffic', mesh: car, speed: (i%2===0 ? 1 : -1) * (14 + Math.random()*12) });
+    }
+
+    spawnPuzzlePillar(-16, 4, -8, 0x4de8ff);
+    spawnPuzzlePillar(16, 5.5, -8, 0xff4fd8);
+    spawnPuzzlePillar(16, 11, -26, 0xffe066);
+
+    spawnFragment(3, 0, -16, 9.6, -22, false);
+    spawnFragment(3, 1, 16, 12.6, -26, false);
+    spawnFragment(3, 2, 0, 2.2, -16, true);
+    spawnRelic(3, -2, 12.8, -26);
+
+    spawnPortal(0, 0, -44, 4, 0xff3d6e);
+  }
+
+  /* ---- LAYER 5: NIGHTMARE REALM + BOSS ---- */
+  else if (layerId === 4) {
+    // Twisted Dark Trees & Surreal Monoliths
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e0e18, roughness: 0.85 });
+    const veinMat = new THREE.MeshStandardMaterial({ color: 0xff2a5f, emissive: 0xff1e56, emissiveIntensity: 1.5 });
+    for (let i = 0; i < 32; i++) {
+      const a = (i / 32) * Math.PI * 2, d = 28 + Math.random() * 26;
+      const x = Math.cos(a) * d, z = Math.sin(a) * d;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(1.4, 12 + Math.random()*14, 5), darkMat);
+      spire.position.set(x, 5, z);
+      spire.rotation.z = (Math.random()-0.5)*0.45;
+      layerGroup.add(spire);
+      if (i % 3 === 0) {
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.45), veinMat);
+        orb.position.set(x, 10 + Math.random()*4, z);
+        layerGroup.add(orb);
+      }
+    }
+    // Shifting Surreal Platforms
+    addBoxPlatform(-20, 3.2, -8, 6, 1, 6, 0x3b152a, 0x5c0f30, { axis: 'y', amp: 2.2, speed: 1.3 });
+    addBoxPlatform(20, 4.0, -14, 6, 1, 6, 0x3b152a, 0x5c0f30, { axis: 'x', amp: 5.5, speed: 1.0 });
+
+    spawnFragment(4, 0, -20, 6.2, -8, false);
+    spawnFragment(4, 1, 20, 5.8, -14, false);
+    spawnFragment(4, 2, 0, 2.4, -18, !state.bossDefeated);
+    spawnRelic(4, 0, 4.8, -42);
+    addBoxPlatform(0, 3.2, -42, 8, 1.2, 8, 0x361125, 0x4a0c28);
+
+    // Spawn Boss: Malakor, Nightmare Warden
+    if (!state.bossDefeated) {
+      spawnBoss();
+      audio.setLayerMusic(layer, true);
+    } else {
+      audio.setLayerMusic(layer, false);
+    }
+    spawnPortal(0, 0, -34, 5, 0xf5d38a);
+  }
+
+  /* ---- LAYER 6: BEYOND REALITY ---- */
+  else if (layerId === 5) {
+    addBoxPlatform(0, 0.8, 0, 44, 2, 44, 0x302e54, 0x1d1b44);
+    addVolumetricShaft(0, 1, -12, 0xf5d38a, 45, 9);
+    // Floating golden rings
+    for (let i = 0; i < 4; i++) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(14 + i * 5, 0.16, 10, 48),
+        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xf5d38a : 0x67f0ff, transparent: true, opacity: 0.45 })
+      );
+      ring.position.set(0, 10 + i * 2, -12);
+      ring.rotation.x = Math.PI / 2 + i * 0.22;
+      layerGroup.add(ring);
+      animatedEntities.push({ type: 'spin', mesh: ring, speed: (i%2===0?1:-1)*0.35 });
+    }
+    // 4 Celestial Anchors for Final Harmonic Challenge
+    const anchorPos = [[-14, 0.8, 6], [14, 0.8, 6], [-14, 0.8, -14], [14, 0.8, -14]];
+    anchorPos.forEach(([x, y, z]) => {
+      const g = new THREE.Group();
+      const pil = new THREE.Mesh(
+        new THREE.OctahedronGeometry(1.1),
+        new THREE.MeshStandardMaterial({ color: 0xf5d38a, emissive: 0xf5d38a, emissiveIntensity: state.finalTrialDone ? 2.4 : 0.6 })
+      );
+      pil.position.y = 2.2;
+      g.add(pil); g.position.set(x, y, z);
+      layerGroup.add(g);
+      finalAnchors.push({ mesh: g, pil, pos: new THREE.Vector3(x, y, z), active: state.finalTrialDone });
+    });
+
+    // The Nexus Core
+    const nex = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(2.1, 1),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xf5d38a, emissiveIntensity: 2.2, wireframe: false, roughness: 0.1 })
+    );
+    nex.position.set(0, 4.2, -14);
+    layerGroup.add(nex);
+    nexusObj = { mesh: nex, pos: new THREE.Vector3(0, 1.5, -14), waveTimer: 2.5 };
+  }
+
+  if (layerId !== 4 || state.bossDefeated) audio.setLayerMusic(layer, false);
+  setWeather(state.weatherMode === 'auto' ? layer.weatherPool[0] : state.weatherMode);
+  showLayerBanner(layer);
+  updateHUD();
+}
+
+/* ============================================================
+   7. BOSS ENCOUNTER (MALAKOR — NIGHTMARE WARDEN)
+============================================================ */
+function spawnBoss() {
+  const g = new THREE.Group();
+  const core = new THREE.Mesh(
+    new THREE.OctahedronGeometry(2.2, 1),
+    new THREE.MeshStandardMaterial({ color: 0x2b0718, emissive: 0xff2458, emissiveIntensity: 2.0, roughness: 0.2 })
+  );
+  const ring1 = new THREE.Mesh(
+    new THREE.TorusGeometry(3.4, 0.2, 10, 32),
+    new THREE.MeshStandardMaterial({ color: 0xc738ff, emissive: 0x9911ff, emissiveIntensity: 1.5 })
+  );
+  const ring2 = ring1.clone();
+  ring2.rotation.x = Math.PI / 2;
+  g.add(core, ring1, ring2);
+  g.position.set(0, 4.8, -16);
+  layerGroup.add(g);
+
+  boss = {
+    mesh: g, core, ring1, ring2,
+    pos: g.position, hp: 100, maxHp: 100,
+    attackTimer: 2.4, hitFlash: 0
+  };
+  document.getElementById('boss-bar-wrap').style.display = 'block';
+  document.getElementById('boss-hp-fill').style.width = '100%';
+}
+
+function fireBossAttack() {
+  if (!boss) return;
+  const dir = player.pos.clone().sub(boss.pos).normalize();
+  const orb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.65, 10, 10),
+    new THREE.MeshBasicMaterial({ color: 0xff3366 })
+  );
+  orb.position.copy(boss.pos);
+  layerGroup.add(orb);
+  bossProjectiles.push({ mesh: orb, vel: dir.multiplyScalar(15), life: 4.5 });
+}
+
+/* ============================================================
+   8. DYNAMIC WEATHER & PARTICLE SYSTEM (RAIN, SNOW, MAGIC DUST)
+============================================================ */
+const pCount = isMobileDevice ? 450 : 1100;
+const pGeo = new THREE.BufferGeometry();
+const pPos = new Float32Array(pCount * 3);
+for (let i = 0; i < pCount; i++) {
+  pPos[i*3] = (Math.random() - 0.5) * 90;
+  pPos[i*3+1] = Math.random() * 40;
+  pPos[i*3+2] = (Math.random() - 0.5) * 90;
+}
+pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+const pMat = new THREE.PointsMaterial({ color: 0x99f6ff, size: 0.25, transparent: true, opacity: 0.7, depthWrite: false });
+const weatherParticles = new THREE.Points(pGeo, pMat);
+scene.add(weatherParticles);
+
+function setWeather(type) {
+  state.activeWeather = type;
+  if (type === 'rain') { pMat.color.setHex(0x88ccff); pMat.size = 0.22; pMat.opacity = 0.72; }
+  else if (type === 'snow') { pMat.color.setHex(0xffffff); pMat.size = 0.34; pMat.opacity = 0.85; }
+  else if (type === 'dust') { pMat.color.setHex(LAYERS[state.currentLayer].accentColor); pMat.size = 0.3; pMat.opacity = 0.75; }
+  else { pMat.opacity = 0.18; pMat.color.setHex(0xfff5d6); pMat.size = 0.2; }
+  audio.setWeatherSound(type);
+  updateEnvBadge();
+}
+
+/* ============================================================
+   9. INPUT & CAMERA SYSTEM (PC + MOBILE)
+============================================================ */
+const keys = {};
+const camState = {
+  yaw: 0, pitch: 0.32, dist: 8.5, targetDist: 8.5,
+  shake: 0, lockOn: false,
+  curLook: new THREE.Vector3()
+};
+const mobileInput = { x: 0, y: 0, sprint: false };
+
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (!state.started) return;
+  if (e.code === 'KeyM') toggleModal('map-modal');
+  if (e.code === 'KeyI') toggleModal('inv-modal');
+  if (e.code === 'KeyP' || e.code === 'Escape') toggleModal('pause-modal');
+  if (state.paused) return;
+  if (e.code === 'Space') doJump();
+  if (e.code === 'KeyC' || e.code === 'AltLeft') doRoll();
+  if (e.code === 'KeyE') doPulseOrInteract();
+  if (e.code === 'KeyQ' && boss) {
+    camState.lockOn = !camState.lockOn;
+    showToast(camState.lockOn ? 'Boss Lock-On Engaged' : 'Lock-On Released');
+  }
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+let mouseDragging = false;
+canvas.addEventListener('mousedown', () => {
+  if (!state.started || state.paused) return;
+  mouseDragging = true;
+  if (!isMobileDevice && document.pointerLockElement !== canvas) {
+    canvas.requestPointerLock?.();
+  }
+});
+window.addEventListener('mouseup', () => { mouseDragging = false; });
+window.addEventListener('mousemove', e => {
+  if (!state.started || state.paused) return;
+  if (document.pointerLockElement === canvas || mouseDragging) {
+    camState.yaw -= e.movementX * 0.0032;
+    camState.pitch = THREE.MathUtils.clamp(camState.pitch + e.movementY * 0.0026, -0.15, 1.15);
+  }
+});
+window.addEventListener('wheel', e => {
+  if (!state.started || state.paused) return;
+  camState.targetDist = THREE.MathUtils.clamp(camState.targetDist + e.deltaY * 0.006, 4.2, 16);
+});
+
+// Mobile Virtual Joystick & Camera Drag
+const joyBase = document.getElementById('joy-base');
+const joyKnob = document.getElementById('joy-knob');
+let joyId = null, joyCenter = { x: 0, y: 0 };
+joyBase.addEventListener('touchstart', e => {
+  const t = e.changedTouches[0]; joyId = t.identifier;
+  const r = joyBase.getBoundingClientRect();
+  joyCenter = { x: r.left + r.width/2, y: r.top + r.height/2 };
+}, { passive: true });
+window.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyId) {
+      const dx = t.clientX - joyCenter.x, dy = t.clientY - joyCenter.y;
+      const maxR = 42, len = Math.min(maxR, Math.hypot(dx, dy));
+      const ang = Math.atan2(dy, dx);
+      const nx = Math.cos(ang) * len, ny = Math.sin(ang) * len;
+      joyKnob.style.transform = `translate(calc(-50% + ${nx}px), calc(-50% + ${ny}px))`;
+      mobileInput.x = nx / maxR; mobileInput.y = ny / maxR;
+    }
+  }
+}, { passive: true });
+window.addEventListener('touchend', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === joyId) {
+      joyId = null; mobileInput.x = 0; mobileInput.y = 0;
+      joyKnob.style.transform = 'translate(-50%, -50%)';
+    }
+  }
+});
+
+let camTouchId = null, lastCamX = 0, lastCamY = 0;
+const camPad = document.getElementById('cam-touch-pad');
+camPad.addEventListener('touchstart', e => {
+  const t = e.changedTouches[0]; camTouchId = t.identifier;
+  lastCamX = t.clientX; lastCamY = t.clientY;
+}, { passive: true });
+camPad.addEventListener('touchmove', e => {
+  for (const t of e.changedTouches) {
+    if (t.identifier === camTouchId) {
+      camState.yaw -= (t.clientX - lastCamX) * 0.006;
+      camState.pitch = THREE.MathUtils.clamp(camState.pitch + (t.clientY - lastCamY) * 0.005, -0.1, 1.15);
+      lastCamX = t.clientX; lastCamY = t.clientY;
+    }
+  }
+}, { passive: true });
+camPad.addEventListener('touchend', () => { camTouchId = null; });
+
+document.getElementById('m-jump').addEventListener('touchstart', e => { e.preventDefault(); doJump(); });
+document.getElementById('m-roll').addEventListener('touchstart', e => { e.preventDefault(); doRoll(); });
+document.getElementById('m-pulse').addEventListener('touchstart', e => { e.preventDefault(); doPulseOrInteract(); });
+const mSprint = document.getElementById('m-sprint');
+mSprint.addEventListener('touchstart', e => { e.preventDefault(); mobileInput.sprint = !mobileInput.sprint; mSprint.style.borderColor = mobileInput.sprint ? '#67f0ff' : ''; });
+
+/* ============================================================
+   10. PLAYER ACTIONS (JUMP, ROLL, PULSE, PUZZLES, PORTALS)
+============================================================ */
+function doJump() {
+  if (player.swimming) { player.vel.y = 7.5; return; }
+  const maxJumps = state.flightUnlocked ? 99 : (1 + (state.upgrades.stride > 0 ? 1 : 0));
+  if (player.grounded || player.jumpsLeft > 0) {
+    player.vel.y = 10.6 + state.upgrades.stride * 1.1;
+    player.grounded = false;
+    player.jumpsLeft = Math.max(0, player.jumpsLeft - 1);
+    audio.playFootstep('crystal');
+  }
+}
+
+function doRoll() {
+  if (player.rolling > 0 || state.stamina < 22) return;
+  state.stamina -= 22;
+  player.rolling = 0.42;
+  player.invuln = 0.45 + state.upgrades.shield * 0.12;
+  player.rollDir.set(Math.sin(player.yaw), 0, Math.cos(player.yaw)).normalize();
+  audio.playFootstep('stone');
+}
+
+function doPulseOrInteract() {
+  // Check Portal
+  if (portalObj && player.pos.distanceTo(portalObj.pos) < 4.5) {
+    const target = portalObj.targetLayer;
+    if (target === 5 && state.collectedFragments.size < 15 && !state.freeRoamUnlocked) {
+      showToast(`Collect all 15 Dream Fragments first! (${state.collectedFragments.size}/15)`);
+      return;
+    }
+    buildLayer(target);
+    return;
+  }
+
+  // Check Beyond Reality Nexus
+  if (state.currentLayer === 5 && nexusObj && player.pos.distanceTo(nexusObj.pos) < 5.5) {
+    if (!state.finalTrialDone) {
+      showToast('Activate all 4 Celestial Anchors with Dream Pulse (E) first!');
+      return;
+    }
+    openEndingModal();
+    return;
+  }
+
+  // Dream Pulse Wave (Activates Puzzles, Anchors & Damages Boss)
+  if (player.pulseCooldown > 0) return;
+  player.pulseCooldown = 0.75;
+  player.pulseVisual = 1.0;
+  camState.shake = Math.max(camState.shake, 0.2);
+  audio.playPulse();
+
+  const pulseRange = 6.5 + state.upgrades.pulse * 1.8;
+
+  // Puzzle Pillars
+  let activatedAny = false;
+  puzzleNodes.forEach(p => {
+    if (!p.active && player.pos.distanceTo(p.pos) < pulseRange) {
+      p.active = true;
+      p.orb.material.emissiveIntensity = 2.8;
+      p.ring.material.opacity = 1;
+      activatedAny = true;
+      audio.playChime(587.33, [1, 1.33]);
+    }
+  });
+  if (activatedAny && puzzleNodes.every(p => p.active) && !state.solvedPuzzles.has(state.currentLayer)) {
+    state.solvedPuzzles.add(state.currentLayer);
+    state.essence += 30;
+    audio.playChime(523.25, [1, 1.25, 1.5, 2]);
+    showToast('Resonance Puzzle Solved! Hidden Dream Fragment Revealed!');
+    fragments.forEach(f => { if (f.hiddenUntilPuzzle) { f.unlocked = true; f.mesh.visible = true; } });
+    updateHUD();
+  }
+
+  // Beyond Reality Anchors
+  if (state.currentLayer === 5 && !state.finalTrialDone) {
+    let hitAnchor = false;
+    finalAnchors.forEach(a => {
+      if (!a.active && player.pos.distanceTo(a.pos) < pulseRange) {
+        a.active = true; a.pil.material.emissiveIntensity = 3.0; hitAnchor = true;
+        audio.playChime(659.25, [1, 1.25, 1.5]);
+      }
+    });
+    if (hitAnchor && finalAnchors.every(a => a.active)) {
+      state.finalTrialDone = true;
+      showToast('All Celestial Anchors Awakened! Approach the Nexus (E)');
+      audio.playChime(523.25, [1, 1.25, 1.5, 1.875, 2]);
+    }
+  }
+
+  // Boss Damage
+  if (boss && player.pos.distanceTo(boss.pos) < pulseRange + 3.2) {
+    const dmg = 16 + state.upgrades.pulse * 6;
+    boss.hp = Math.max(0, boss.hp - dmg);
+    boss.hitFlash = 0.25;
+    document.getElementById('boss-hp-fill').style.width = `${(boss.hp / boss.maxHp) * 100}%`;
+    audio.playChime(320, [1, 0.85]);
+    if (boss.hp <= 0) {
+      state.bossDefeated = true;
+      state.essence += 80;
+      layerGroup.remove(boss.mesh);
+      boss = null; camState.lockOn = false;
+      document.getElementById('boss-bar-wrap').style.display = 'none';
+      fragments.forEach(f => { f.unlocked = true; f.mesh.visible = true; });
+      audio.setLayerMusic(LAYERS[4], false);
+      audio.playChime(440, [1, 1.25, 1.5, 2]);
+      showToast('Malakor Vanquished! Final Dream Fragment Unlocked!');
+      updateHUD();
+    }
+  }
+}
+
+/* ============================================================
+   11. UI, COMPASS, MINIMAP, UPGRADES & MULTIPLE ENDINGS
+============================================================ */
+let toastTimeout = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+function showLayerBanner(layer) {
+  const b = document.getElementById('layer-banner');
+  document.getElementById('lb-num').textContent = layer.code;
+  document.getElementById('lb-title').textContent = layer.name;
+  document.getElementById('lb-sub').textContent = layer.sub;
+  b.classList.add('show');
+  setTimeout(() => b.classList.remove('show'), 2500);
+}
+
+function updateEnvBadge() {
+  const phase = state.dayTime < 0.25 ? 'Dawn' : (state.dayTime < 0.62 ? 'Day' : (state.dayTime < 0.78 ? 'Dusk' : 'Night'));
+  const w = state.activeWeather[0].toUpperCase() + state.activeWeather.slice(1);
+  document.getElementById('env-badge').textContent = `${phase} • ${w}`;
+}
+
+function updateHUD() {
+  const layer = LAYERS[state.currentLayer];
+  document.getElementById('layer-label').textContent = `${layer.code} • ${layer.name.toUpperCase()}`;
+  const remainHere = fragments.filter(f => !state.collectedFragments.has(f.id)).length;
+  let q = layer.puzzleDesc;
+  if (state.currentLayer < 5 && remainHere === 0) q = 'All Fragments restored here! Enter the Portal or open Map (M).';
+  if (state.collectedFragments.size >= 15 && state.currentLayer < 5) q = 'All 15 Dream Fragments restored! Travel to Beyond Reality via Map (M) or Nightmare Portal!';
+  if (state.freeRoamUnlocked) q = 'Free Exploration Mode Active — Explore all Dream Layers freely!';
+  document.getElementById('quest-text').textContent = q;
+  document.getElementById('frag-ui').textContent = `✦ Fragments: ${state.collectedFragments.size} / 15`;
+  document.getElementById('treas-ui').textContent = `◆ Relics: ${state.collectedRelics.size} / 5`;
+}
+
+function updateCompass() {
+  const track = document.getElementById('compass-track');
+  track.innerHTML = '';
+  const dirs = [
+    { label: 'N', ang: Math.PI }, { label: 'E', ang: Math.PI / 2 },
+    { label: 'S', ang: 0 }, { label: 'W', ang: -Math.PI / 2 }
+  ];
+  const camFwd = Math.atan2(-Math.sin(camState.yaw), -Math.cos(camState.yaw));
+  const addMark = (ang, html, color = null) => {
+    let diff = ang - camFwd;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    if (Math.abs(diff) > 1.35) return;
+    const pct = 50 + (diff / 1.35) * 48;
+    const el = document.createElement('div');
+    if (color) {
+      el.className = 'compass-icon'; el.style.background = color; el.style.color = color;
+    } else {
+      el.className = 'compass-mark'; el.textContent = html;
+    }
+    el.style.left = `${pct}%`;
+    track.appendChild(el);
+  };
+  dirs.forEach(d => addMark(d.ang, d.label));
+  fragments.forEach(f => {
+    if (f.unlocked && !state.collectedFragments.has(f.id)) {
+      addMark(Math.atan2(f.pos.x - player.pos.x, f.pos.z - player.pos.z), '', '#f5d38a');
+    }
+  });
+  if (portalObj) addMark(Math.atan2(portalObj.pos.x - player.pos.x, portalObj.pos.z - player.pos.z), '', '#67f0ff');
+  if (boss) addMark(Math.atan2(boss.pos.x - player.pos.x, boss.pos.z - player.pos.z), '', '#ff4d6d');
+}
+
+function renderMinimapAndTravel() {
+  const c = document.getElementById('minimap-canvas');
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  const cx = c.width / 2, cy = c.height / 2, scale = 1.6;
+  ctx.strokeStyle = 'rgba(103,240,255,0.18)';
+  ctx.beginPath(); ctx.arc(cx, cy, 70, 0, Math.PI * 2); ctx.stroke();
+
+  const dot = (x, z, col, r = 4) => {
+    ctx.fillStyle = col; ctx.beginPath();
+    ctx.arc(cx + x * scale, cy + z * scale, r, 0, Math.PI * 2); ctx.fill();
+  };
+  puzzleNodes.forEach(p => dot(p.pos.x, p.pos.z, p.active ? '#55ff99' : '#88aacc', 4));
+  fragments.forEach(f => { if (f.unlocked && !state.collectedFragments.has(f.id)) dot(f.pos.x, f.pos.z, '#f5d38a', 5); });
+  if (relicObj && !state.collectedRelics.has(relicObj.id)) dot(relicObj.pos.x, relicObj.pos.z, '#d980ff', 4.5);
+  if (portalObj) dot(portalObj.pos.x, portalObj.pos.z, '#67f0ff', 6);
+  if (boss) dot(boss.pos.x, boss.pos.z, '#ff4d6d', 7);
+  dot(player.pos.x, player.pos.z, '#ffffff', 5);
+
+  const grid = document.getElementById('layer-travel-grid');
+  grid.innerHTML = '';
+  LAYERS.forEach(l => {
+    const locked = l.id === 5 && state.collectedFragments.size < 15 && !state.freeRoamUnlocked;
+    const card = document.createElement('div');
+    card.className = `item-card ${locked ? 'locked' : ''}`;
+    let found = 0;
+    for (let i = 0; i < l.fragments; i++) if (state.collectedFragments.has(`${l.id}-${i}`)) found++;
+    card.innerHTML = `
+      <h3>${l.code}: ${l.name}</h3>
+      <p>${l.id < 5 ? `Fragments: ${found}/${l.fragments} • Relic: ${state.collectedRelics.has('relic-'+l.id) ? 'Found' : 'Hidden'}` : (locked ? 'Requires 15 Dream Fragments' : 'Final Realm Unlocked')}</p>
+      <button class="card-btn" ${locked ? 'disabled' : ''}>${state.currentLayer === l.id ? 'Current Layer' : 'Fast Travel'}</button>
+    `;
+    card.querySelector('button').onclick = () => {
+      closeAllModals();
+      if (state.currentLayer !== l.id) buildLayer(l.id);
+    };
+    grid.appendChild(card);
+  });
+}
+
+function renderUpgrades() {
+  document.getElementById('essence-ui').textContent = `Dream Essence: ${state.essence}`;
+  document.getElementById('relic-list-ui').textContent = `Hidden Relics: ${state.collectedRelics.size} / 5`;
+  const defs = [
+    { key: 'stride', name: 'Wind Stride', desc: 'Unlocks Double-Jump & faster parkour speed.', cost: 25 },
+    { key: 'pulse', name: 'Astral Pulse', desc: 'Increases Dream Pulse radius & boss damage.', cost: 30 },
+    { key: 'stamina', name: 'Lucid Endurance', desc: 'Boosts max stamina & rapid regeneration.', cost: 25 },
+    { key: 'shield', name: 'Dream Aegis', desc: '+25 Max HP & longer dodge invulnerability.', cost: 30 }
+  ];
+  const grid = document.getElementById('upgrade-grid');
+  grid.innerHTML = '';
+  defs.forEach(d => {
+    const lvl = state.upgrades[d.key];
+    const cost = d.cost + lvl * 20;
+    const maxed = lvl >= 3;
+    const card = document.createElement('div');
+    card.className = 'item-card';
+    card.innerHTML = `
+      <h3>${d.name} (Lv ${lvl}/3)</h3>
+      <p>${d.desc}</p>
+      <button class="card-btn" ${maxed || state.essence < cost ? 'disabled' : ''}>${maxed ? 'MAXED' : `Upgrade (${cost} Essence)`}</button>
+    `;
+    card.querySelector('button').onclick = () => {
+      if (state.essence < cost || maxed) return;
+      state.essence -= cost;
+      state.upgrades[d.key]++;
+      if (d.key === 'shield') { state.maxHp += 25; state.hp = state.maxHp; }
+      if (d.key === 'stamina') { state.maxStamina += 25; state.stamina = state.maxStamina; }
+      audio.playChime(659.25, [1, 1.25, 1.5]);
+      renderUpgrades();
+    };
+    grid.appendChild(card);
+  });
+}
+
+function openEndingModal() {
+  state.paused = true;
+  document.exitPointerLock?.();
+  const modal = document.getElementById('ending-modal');
+  const choices = document.getElementById('ending-choices');
+  choices.innerHTML = '';
+  const hasSecret = state.collectedRelics.size >= 3;
+
+  const endings = [
+    {
+      title: 'Ending I: Dawn of Reality',
+      desc: 'Return the restored Dream Fragments to the waking world, healing reality itself.',
+      res: 'You awaken beneath a radiant sunrise. The boundary between dreams and reality is healed forever. Free Exploration Mode unlocked!'
+    },
+    {
+      title: 'Ending II: Sovereign of Dreams',
+      desc: 'Merge with the Nexus and become the eternal guardian of the five Dream Layers.',
+      res: 'Golden light weaves into your form as the Dream Layers bow to their new Dreamweaver. Free Exploration Mode unlocked!'
+    },
+    {
+      title: 'Secret Ending: Beyond Reality',
+      desc: hasSecret ? 'Use your Hidden Relics to transcend both worlds and unlock Astral Flight!' : 'Requires at least 3 Hidden Relics to unlock.',
+      locked: !hasSecret,
+      secret: true,
+      res: 'The Relics shatter the sky itself — you transcend reality and gain limitless Astral Flight across every Dream Layer!'
+    }
+  ];
+
+  endings.forEach(ed => {
+    const c = document.createElement('div');
+    c.className = `item-card ${ed.locked ? 'locked' : ''}`;
+    c.innerHTML = `<h3>${ed.title}</h3><p>${ed.desc}</p><button class="card-btn" ${ed.locked ? 'disabled' : ''}>Choose Fate</button>`;
+    c.querySelector('button').onclick = () => {
+      state.freeRoamUnlocked = true;
+      if (ed.secret) state.flightUnlocked = true;
+      state.endingAchieved = ed.title;
+      document.getElementById('ending-title').textContent = ed.title;
+      document.getElementById('ending-desc').textContent = ed.res;
+      choices.innerHTML = `<button class="btn-primary" id="free-roam-btn">Enter Free Exploration Mode</button>`;
+      audio.playChime(523.25, [1, 1.25, 1.5, 2, 2.5]);
+      document.getElementById('free-roam-btn').onclick = () => { closeAllModals(); updateHUD(); };
+    };
+    choices.appendChild(c);
+  });
+  modal.classList.add('open');
+}
+
+function closeAllModals() {
+  document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+  state.paused = false;
+}
+function toggleModal(id) {
+  const m = document.getElementById(id);
+  const open = m.classList.contains('open');
+  closeAllModals();
+  if (!open) {
+    state.paused = true;
+    document.exitPointerLock?.();
+    if (id === 'map-modal') renderMinimapAndTravel();
+    if (id === 'inv-modal') renderUpgrades();
+    m.classList.add('open');
+  }
+}
+
+/* ============================================================
+   12. MAIN GAME LOOP (PHYSICS, ANIMATION, CAMERA, VFX)
+============================================================ */
+const clock = new THREE.Clock();
+let titleCamAngle = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const elapsed = clock.elapsedTime;
+  skyMat.uniforms.time.value = elapsed;
+
+  // Title Screen Live 3D Orbit Preview
+  if (!state.started) {
+    titleCamAngle += dt * 0.16;
+    camera.position.set(Math.sin(titleCamAngle) * 28, 13 + Math.sin(elapsed * 0.5) * 2, Math.cos(titleCamAngle) * 28);
+    camera.lookAt(0, 3, -6);
+    animateWorld(dt, elapsed);
+    composer.render();
+    return;
+  }
+
+  if (state.paused) { composer.render(); return; }
+
+  // 1. Day/Night Cycle & Auto Weather
+  state.dayTime = (state.dayTime + dt * 0.0055) % 1;
+  const sunAng = state.dayTime * Math.PI * 2;
+  const sunY = Math.sin(sunAng);
+  sunLight.position.set(Math.cos(sunAng) * 75, Math.max(12, sunY * 80 + 20), 40);
+  sunLight.intensity = state.currentLayer === 3 || state.currentLayer === 4 ? 1.15 : THREE.MathUtils.clamp(sunY * 1.4 + 0.9, 0.45, 2.0);
+  skyMat.uniforms.sunDir.value.copy(sunLight.position).normalize();
+
+  if (state.weatherMode === 'auto') {
+    state.weatherTimer -= dt;
+    if (state.weatherTimer <= 0) {
+      const pool = LAYERS[state.currentLayer].weatherPool;
+      setWeather(pool[Math.floor(Math.random() * pool.length)]);
+      state.weatherTimer = 28 + Math.random() * 20;
+    }
+  }
+
+  // 2. Player Movement & Physics
+  updatePlayer(dt, elapsed);
+
+  // 3. World, Collectibles, Boss & Weather Particles
+  animateWorld(dt, elapsed);
+  updateCollectiblesAndBoss(dt, elapsed);
+
+  // 4. Smooth Third-Person Camera with Collision, Sprint Shake & Boss Lock-On
+  updateCamera(dt, elapsed);
+
+  // 5. HUD Bars & Compass
+  document.getElementById('hp-fill').style.width = `${(state.hp / state.maxHp) * 100}%`;
+  document.getElementById('hp-val').textContent = `${Math.ceil(state.hp)} / ${state.maxHp}`;
+  document.getElementById('stamina-fill').style.width = `${(state.stamina / state.maxStamina) * 100}%`;
+  document.getElementById('st-val').textContent = `${Math.round((state.stamina / state.maxStamina) * 100)}%`;
+  updateCompass();
+
+  composer.render();
+}
+
+function updatePlayer(dt, elapsed) {
+  const layer = LAYERS[state.currentLayer];
+  if (player.pulseCooldown > 0) player.pulseCooldown -= dt;
+  if (player.invuln > 0) player.invuln -= dt;
+
+  // Input Direction relative to camera yaw
+  let ix = (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + mobileInput.x;
+  let iz = (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) - (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) + mobileInput.y;
+  const inputLen = Math.min(1, Math.hypot(ix, iz));
+  const wantsSprint = (keys['ShiftLeft'] || keys['ShiftRight'] || mobileInput.sprint) && inputLen > 0.1 && state.stamina > 3;
+
+  const baseSpeed = (wantsSprint ? 12.8 : 7.6) + state.upgrades.stride * 1.05;
+  if (wantsSprint && player.rolling <= 0) {
+    state.stamina = Math.max(0, state.stamina - 18 * dt);
+    camState.shake = Math.max(camState.shake, 0.035);
+  } else {
+    state.stamina = Math.min(state.maxStamina, state.stamina + (16 + state.upgrades.stamina * 4) * dt);
+  }
+
+  let moveX = 0, moveZ = 0;
+  if (player.rolling > 0) {
+    player.rolling -= dt;
+    moveX = player.rollDir.x * 16.5;
+    moveZ = player.rollDir.z * 16.5;
+  } else if (inputLen > 0.05) {
+    const camSin = Math.sin(camState.yaw), camCos = Math.cos(camState.yaw);
+    const wx = ix * camCos + iz * camSin;
+    const wz = -ix * camSin + iz * camCos;
+    const nLen = Math.hypot(wx, wz) || 1;
+    moveX = (wx / nLen) * baseSpeed * inputLen;
+    moveZ = (wz / nLen) * baseSpeed * inputLen;
+
+    const targetYaw = Math.atan2(moveX, moveZ);
+    let diff = targetYaw - player.yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    player.yaw += diff * Math.min(1, dt * 12);
+  }
+
+  player.vel.x = THREE.MathUtils.lerp(player.vel.x, moveX, Math.min(1, dt * 10));
+  player.vel.z = THREE.MathUtils.lerp(player.vel.z, moveZ, Math.min(1, dt * 10));
+
+  // Updrafts (Layer 3 Sky Kingdom)
+  let inUpdraft = false;
+  updrafts.forEach(u => {
+    if (Math.hypot(player.pos.x - u.x, player.pos.z - u.z) < u.radius && player.pos.y < u.topY) {
+      player.vel.y = Math.min(13.5, player.vel.y + 38 * dt);
+      inUpdraft = true;
+    }
+  });
+
+  // Gravity & Swimming
+  const waterSurf = layer.waterLevel;
+  player.swimming = player.pos.y < waterSurf - 0.35;
+  if (player.swimming) {
+    player.vel.y += ((waterSurf - 0.45 - player.pos.y) * 9 - player.vel.y * 4) * dt;
+    player.vel.x *= 0.88; player.vel.z *= 0.88;
+  } else if (!inUpdraft) {
+    player.vel.y -= (state.flightUnlocked ? 11 : 25) * dt;
+  }
+
+  player.pos.x = THREE.MathUtils.clamp(player.pos.x + player.vel.x * dt, -68, 68);
+  player.pos.z = THREE.MathUtils.clamp(player.pos.z + player.vel.z * dt, -68, 68);
+  player.pos.y += player.vel.y * dt;
+
+  // Ground + Platform Collision
+  let floorY = getTerrainHeight(state.currentLayer, player.pos.x, player.pos.z);
+  platforms.forEach(p => {
+    if (player.pos.x >= p.minX - 0.3 && player.pos.x <= p.maxX + 0.3 &&
+        player.pos.z >= p.minZ - 0.3 && player.pos.z <= p.maxZ + 0.3) {
+      if (player.pos.y >= p.topY - 1.25 && p.topY > floorY) floorY = p.topY;
+    }
+  });
+
+  if (player.pos.y <= floorY && !player.swimming) {
+    player.pos.y = floorY;
+    player.vel.y = 0;
+    player.grounded = true;
+    player.jumpsLeft = 1 + (state.upgrades.stride > 0 ? 1 : 0);
+  } else {
+    player.grounded = false;
+  }
+
+  // Respawn if fallen into abyss (Sky Kingdom / Beyond Reality)
+  if (player.pos.y < -25) {
+    player.pos.set(0, 6, 12);
+    player.vel.set(0, 0, 0);
+    showToast('Lifted back by the Dream Current');
+  }
+
+  // Procedural Character Animation Blending + Cloth/Hair Physics
+  const hSpeed = Math.hypot(player.vel.x, player.vel.z);
+  player.speedRatio = THREE.MathUtils.clamp(hSpeed / 12, 0, 1.3);
+  player.animTime += dt * (2.5 + hSpeed * 0.95);
+
+  explorer.root.position.copy(player.pos);
+  explorer.root.rotation.y = player.yaw;
+
+  if (player.rolling > 0) {
+    explorer.bodyPivot.rotation.x = (1 - player.rolling / 0.42) * Math.PI * 2;
+  } else if (player.swimming) {
+    explorer.bodyPivot.rotation.x = THREE.MathUtils.lerp(explorer.bodyPivot.rotation.x, 0.95, dt * 8);
+    explorer.armL.rotation.x = Math.sin(player.animTime) * 1.1;
+    explorer.armR.rotation.x = -Math.sin(player.animTime) * 1.1;
+    explorer.legL.rotation.x = Math.cos(player.animTime) * 0.5;
+    explorer.legR.rotation.x = -Math.cos(player.animTime) * 0.5;
+  } else {
+    explorer.bodyPivot.rotation.x = THREE.MathUtils.lerp(explorer.bodyPivot.rotation.x, player.speedRatio * 0.14, dt * 10);
+    const swing = player.grounded ? Math.sin(player.animTime) * Math.min(1, hSpeed * 0.14) * 0.85 : 0.45;
+    explorer.legL.rotation.x = swing;
+    explorer.legR.rotation.x = -swing;
+    explorer.armL.rotation.x = -swing * 0.8;
+    explorer.armR.rotation.x = swing * 0.8;
+    explorer.bodyPivot.position.y = player.grounded ? Math.abs(Math.cos(player.animTime)) * player.speedRatio * 0.08 : 0.1;
+  }
+
+  // Cloth Cape & Hair Physics
+  explorer.capeSegments.forEach((seg, i) => {
+    const billow = 0.2 + player.speedRatio * 0.55 + Math.sin(elapsed * 4.5 - i * 0.7) * (0.08 + player.speedRatio * 0.08);
+    seg.rotation.x = billow + i * 0.08;
+    seg.position.z = -0.24 - i * (0.08 + player.speedRatio * 0.08);
+  });
+  explorer.hairSegments.forEach((seg, i) => {
+    seg.rotation.x = Math.sin(elapsed * 5 - i * 0.8) * 0.12 - player.speedRatio * 0.25;
+  });
+
+  // Dream Pulse Visual Ring
+  if (player.pulseVisual > 0) {
+    player.pulseVisual = Math.max(0, player.pulseVisual - dt * 2.2);
+    const s = 1 + (1 - player.pulseVisual) * (9 + state.upgrades.pulse * 2.5);
+    explorer.pulseRing.scale.set(s, s, 1);
+    explorer.pulseRing.material.opacity = player.pulseVisual * 0.85;
+  }
+
+  // Surface Footsteps
+  if ((player.grounded || player.swimming) && hSpeed > 1.8) {
+    audio.stepTimer -= dt * (1 + player.speedRatio * 0.65);
+    if (audio.stepTimer <= 0) {
+      audio.playFootstep(player.swimming ? 'water' : layer.surface);
+      audio.stepTimer = 0.38;
+    }
+  }
+}
+
+function animateWorld(dt, elapsed) {
+  // Wind sway for trees
+  for (let i = 0; i < swayMeshes.length; i++) {
+    const s = swayMeshes[i];
+    s.mesh.rotation.z = Math.sin(elapsed * 1.4 + s.phase) * s.amp;
+  }
+  // Moving Platforms
+  platforms.forEach(p => {
+    if (!p.moving) return;
+    const off = Math.sin(elapsed * p.moving.speed) * p.moving.amp;
+    if (p.moving.axis === 'y') {
+      p.topY = p.baseY + off;
+      p.mesh.position.y = p.topY - p.h / 2;
+    } else if (p.moving.axis === 'x') {
+      const nx = p.baseX + off;
+      p.mesh.position.x = nx;
+      p.minX = nx - p.w / 2; p.maxX = nx + p.w / 2;
+    }
+  });
+  // Clouds, Mantas, Traffic, Wisps, Waterfalls
+  animatedEntities.forEach(e => {
+    if (e.type === 'cloud') {
+      e.mesh.position.x += e.speed * dt;
+      if (e.mesh.position.x > 85) e.mesh.position.x = -85;
+    } else if (e.type === 'manta') {
+      const a = elapsed * e.speed + e.phase;
+      e.mesh.position.set(Math.cos(a) * e.radius, e.height + Math.sin(elapsed*1.5 + e.phase)*2, Math.sin(a) * e.radius);
+      e.mesh.rotation.y = -a;
+    } else if (e.type === 'traffic') {
+      e.mesh.position.x += e.speed * dt;
+      if (e.mesh.position.x > 65) e.mesh.position.x = -65;
+      if (e.mesh.position.x < -65) e.mesh.position.x = 65;
+    } else if (e.type === 'wisp') {
+      e.mesh.position.y = e.base.y + Math.sin(elapsed * 2 + e.phase) * 0.8;
+      e.mesh.position.x = e.base.x + Math.cos(elapsed * 1.1 + e.phase) * 1.4;
+    } else if (e.type === 'spin') {
+      e.mesh.rotation.y += e.speed * dt;
+    } else if (e.type === 'waterfall') {
+      e.mesh.material.opacity = 0.52 + Math.sin(elapsed * 8) * 0.08;
+    }
+  });
+
+  // Water gentle shimmer
+  if (waterMesh) waterMesh.position.y = LAYERS[state.currentLayer].waterLevel + Math.sin(elapsed * 1.6) * 0.08;
+
+  // Weather Particles following player
+  const pos = weatherParticles.geometry.attributes.position;
+  const fall = state.activeWeather === 'rain' ? 28 : (state.activeWeather === 'snow' ? 5.5 : 1.4);
+  for (let i = 0; i < pCount; i++) {
+    let y = pos.getY(i) - fall * dt;
+    let x = pos.getX(i) + (state.activeWeather === 'snow' ? Math.sin(elapsed + i) * 0.8 * dt : 0);
+    if (y < -4) y = 36;
+    pos.setY(i, y); pos.setX(i, x);
+  }
+  pos.needsUpdate = true;
+  weatherParticles.position.set(player.pos.x, player.pos.y - 8, player.pos.z);
+}
+
+function updateCollectiblesAndBoss(dt, elapsed) {
+  let promptMsg = '';
+
+  // Dream Fragments
+  fragments.forEach(f => {
+    if (!f.unlocked || state.collectedFragments.has(f.id)) return;
+    f.mesh.rotation.y += dt * 1.8;
+    f.halo.rotation.x += dt * 2.2;
+    f.mesh.position.y = f.pos.y + Math.sin(elapsed * 2.6) * 0.28;
+    if (player.pos.distanceTo(f.pos) < 2.2) {
+      state.collectedFragments.add(f.id);
+      state.essence += 25;
+      layerGroup.remove(f.mesh);
+      audio.playChime(523.25, [1, 1.25, 1.5, 2]);
+      showToast(`Dream Fragment Restored! (${state.collectedFragments.size}/15) +25 Essence`);
+      if (state.collectedFragments.size === 15) {
+        setTimeout(() => showToast('All 15 Fragments Restored! BEYOND REALITY Unlocked!'), 2200);
+      }
+      updateHUD();
+    }
+  });
+
+  // Hidden Relic
+  if (relicObj && !state.collectedRelics.has(relicObj.id)) {
+    relicObj.mesh.rotation.y += dt * 2.4;
+    relicObj.mesh.rotation.x += dt * 1.3;
+    if (player.pos.distanceTo(relicObj.pos) < 2.3) {
+      state.collectedRelics.add(relicObj.id);
+      state.essence += 45;
+      layerGroup.remove(relicObj.mesh);
+      audio.playChime(659.25, [1, 1.2, 1.5, 2]);
+      showToast(`Hidden Relic Discovered! (${state.collectedRelics.size}/5) +45 Essence`);
+      updateHUD();
+    }
+  }
+
+  // Puzzle Pillar Proximity Prompt
+  puzzleNodes.forEach(p => {
+    p.orb.rotation.y += dt * 1.6;
+    if (!p.active && player.pos.distanceTo(p.pos) < 5.2) promptMsg = 'Press E — Activate Resonance Pillar';
+  });
+
+  // Portal Prompt
+  if (portalObj) {
+    portalObj.mesh.rotation.z += dt * 0.8;
+    if (player.pos.distanceTo(portalObj.pos) < 4.5) {
+      promptMsg = `Press E — Enter ${LAYERS[portalObj.targetLayer].name}`;
+    }
+  }
+
+  // Beyond Reality Final Challenge
+  if (state.currentLayer === 5 && nexusObj) {
+    nexusObj.mesh.rotation.y += dt * 0.8;
+    finalAnchors.forEach(a => {
+      a.pil.rotation.y += dt * 1.8;
+      if (!a.active && player.pos.distanceTo(a.pos) < 5.5) promptMsg = 'Press E — Awaken Celestial Anchor';
+    });
+    if (!state.finalTrialDone) {
+      nexusObj.waveTimer -= dt;
+      if (nexusObj.waveTimer <= 0) {
+        nexusObj.waveTimer = 3.2;
+        const dir = player.pos.clone().sub(nexusObj.pos).normalize();
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.65), new THREE.MeshBasicMaterial({ color: 0xf5d38a }));
+        orb.position.copy(nexusObj.pos).add(new THREE.Vector3(0, 2, 0));
+        layerGroup.add(orb);
+        bossProjectiles.push({ mesh: orb, vel: dir.multiplyScalar(12), life: 4.0 });
+      }
+    } else if (player.pos.distanceTo(nexusObj.pos) < 5.5) {
+      promptMsg = 'Press E — Enter the Nexus Beyond Reality';
+    }
+  }
+
+  // Boss AI (Malakor)
+  if (boss) {
+    const a = elapsed * 0.65;
+    boss.pos.x = Math.sin(a) * 14;
+    boss.pos.z = -14 + Math.cos(a * 0.7) * 8;
+    boss.pos.y = 4.6 + Math.sin(elapsed * 2.2) * 1.0;
+    boss.ring1.rotation.z += dt * 1.8;
+    boss.ring2.rotation.y += dt * 2.1;
+    if (boss.hitFlash > 0) {
+      boss.hitFlash -= dt;
+      boss.core.material.emissive.setHex(boss.hitFlash > 0 ? 0xffffff : 0xff2458);
+    }
+    boss.attackTimer -= dt;
+    if (boss.attackTimer <= 0) {
+      fireBossAttack();
+      boss.attackTimer = 1.9;
+    }
+    if (player.pos.distanceTo(boss.pos) < 8.5) promptMsg = 'Press E — Strike Malakor with Dream Pulse! (Q: Lock-On)';
+  }
+
+  // Projectiles
+  for (let i = bossProjectiles.length - 1; i >= 0; i--) {
+    const pr = bossProjectiles[i];
+    pr.mesh.position.addScaledVector(pr.vel, dt);
+    pr.life -= dt;
+    if (pr.mesh.position.distanceTo(player.pos.clone().add(new THREE.Vector3(0, 1, 0))) < 1.35) {
+      if (player.invuln <= 0) {
+        state.hp = Math.max(0, state.hp - 16);
+        player.invuln = 0.85;
+        camState.shake = 0.35;
+        audio.playHurt();
+        if (state.hp <= 0) {
+          state.hp = state.maxHp;
+          player.pos.set(0, 4, 18);
+          showToast('Lucidity Restored — Try dodging with C!');
+        }
+      }
+      pr.life = 0;
+    }
+    if (pr.life <= 0) {
+      layerGroup.remove(pr.mesh);
+      bossProjectiles.splice(i, 1);
+    }
+  }
+
+  const prEl = document.getElementById('interact-prompt');
+  if (promptMsg) { prEl.textContent = promptMsg; prEl.style.display = 'block'; }
+  else prEl.style.display = 'none';
+}
+
+function updateCamera(dt, elapsed) {
+  const reticle = document.getElementById('lockon-reticle');
+  if (camState.lockOn && boss) {
+    const dx = boss.pos.x - player.pos.x, dz = boss.pos.z - player.pos.z;
+    const desiredYaw = Math.atan2(-dx, -dz);
+    let diff = desiredYaw - camState.yaw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    camState.yaw += diff * Math.min(1, dt * 6);
+
+    // Project boss to screen for Lock-On Reticle
+    const p = boss.pos.clone().project(camera);
+    reticle.style.display = 'block';
+    reticle.style.left = `${(p.x * 0.5 + 0.5) * window.innerWidth}px`;
+    reticle.style.top = `${(-p.y * 0.5 + 0.5) * window.innerHeight}px`;
+  } else {
+    reticle.style.display = 'none';
+  }
+
+  camState.dist = THREE.MathUtils.lerp(camState.dist, camState.targetDist, dt * 8);
+  const lookTarget = player.pos.clone().add(new THREE.Vector3(0, 1.75, 0));
+  if (camState.lockOn && boss) lookTarget.lerp(boss.pos, 0.35);
+
+  const ox = Math.sin(camState.yaw) * Math.cos(camState.pitch) * camState.dist;
+  const oy = Math.sin(camState.pitch) * camState.dist;
+  const oz = Math.cos(camState.yaw) * Math.cos(camState.pitch) * camState.dist;
+
+  const desiredPos = lookTarget.clone().add(new THREE.Vector3(ox, oy, oz));
+
+  // Dynamic Camera Ground Collision Clamping
+  const camGround = getTerrainHeight(state.currentLayer, desiredPos.x, desiredPos.z) + 0.85;
+  if (desiredPos.y < camGround) desiredPos.y = camGround;
+
+  // Sprint / Impact Shake
+  if (camState.shake > 0) {
+    desiredPos.x += (Math.random() - 0.5) * camState.shake;
+    desiredPos.y += (Math.random() - 0.5) * camState.shake;
+    camState.shake = Math.max(0, camState.shake - dt * 1.4);
+  }
+
+  camera.position.lerp(desiredPos, Math.min(1, dt * 12));
+  camState.curLook.lerp(lookTarget, Math.min(1, dt * 14));
+  camera.lookAt(camState.curLook);
+}
+
+/* ============================================================
+   13. EVENT WIRING & INITIAL BOOT
+============================================================ */
+document.getElementById('start-btn').onclick = () => {
+  audio.init();
+  state.started = true;
+  document.getElementById('title-screen').classList.add('hidden');
+  document.getElementById('hud').classList.add('active');
+  if (isMobileDevice) document.getElementById('mobile-controls').classList.add('show');
+  audio.setLayerMusic(LAYERS[0], false);
+  showLayerBanner(LAYERS[0]);
+  updateHUD();
+};
+
+document.querySelectorAll('[data-q]').forEach(btn => {
+  btn.onclick = () => applyQuality(btn.dataset.q);
+});
+document.querySelectorAll('[data-close]').forEach(btn => {
+  btn.onclick = () => closeAllModals();
+});
+document.getElementById('btn-map').onclick = () => toggleModal('map-modal');
+document.getElementById('btn-inv').onclick = () => toggleModal('inv-modal');
+document.getElementById('btn-pause').onclick = () => toggleModal('pause-modal');
+
+const weatherSeq = ['auto', 'clear', 'rain', 'snow', 'dust'];
+document.getElementById('btn-weather').onclick = e => {
+  const next = weatherSeq[(weatherSeq.indexOf(state.weatherMode) + 1) % weatherSeq.length];
+  state.weatherMode = next;
+  e.target.textContent = `Weather: ${next[0].toUpperCase() + next.slice(1)}`;
+  if (next !== 'auto') setWeather(next);
+};
+document.getElementById('btn-mute').onclick = e => {
+  audio.setMuted(!audio.muted);
+  e.target.textContent = `Audio: ${audio.muted ? 'OFF' : 'ON'}`;
+};
+document.getElementById('btn-touch-toggle').onclick = () => {
+  document.getElementById('mobile-controls').classList.toggle('show');
+};
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  applyQuality(state.quality);
+});
+
+// Boot Forgotten Forest immediately for live animated Title Screen!
+applyQuality(state.quality);
+buildLayer(0);
+animate();
+</script>
+</body>
+</html>
